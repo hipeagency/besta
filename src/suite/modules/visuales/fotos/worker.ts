@@ -2,7 +2,7 @@
    bloquear la pantalla. Guarda la foto abierta para el zoom y la
    exportación; las del lote las abre, las revela y las suelta. */
 import {
-  ORIENT_ROT, autoEV, baseOf, cropRect, decodeMosaic, developSource, downscale, imgSource, mod4, parseARW, rectToSource, rotateImg, sharpen,
+  ORIENT_ROT, autoEV, baseOf, decodeMosaic, developSource, downscale, geom, imgSource, mod4, parseARW, pointToSource, rectToSource, rotateImg, sharpen,
   type Img, type Params, type Rect, type Source,
 } from "./engine";
 
@@ -47,23 +47,41 @@ function turn(c: OffscreenCanvas, k: number, scale = 1): OffscreenCanvas {
   return o;
 }
 
-/* Revela un rectángulo (en la imagen ya girada) a resolución completa. */
-function render(L: Loaded, P: Params, rect: Rect | null, size: number): OffscreenCanvas {
+/* Zoom al 100 %: un trozo de la imagen ya girada, sin enderezar ni recortar. */
+function renderRect(L: Loaded, P: Params, rect: Rect): OffscreenCanvas {
   const { S } = L, k = mod4((ORIENT_ROT[L.orient] ?? 0) + (P.rot || 0));
-  const FW = (k & 1) ? S.h : S.w, FH = (k & 1) ? S.w : S.h;
-  const cr = rect ?? cropRect(FW, FH, P), sr = rectToSource(cr, k, S.w, S.h);
-  const scale = size && Math.max(cr.w, cr.h) > size ? size / Math.max(cr.w, cr.h) : 1;
-  const id = new ImageData(sr.w, sr.h);
+  const sr = rectToSource(rect, k, S.w, S.h), id = new ImageData(sr.w, sr.h);
   developSource(S, P, sr, id.data);
-  if (scale === 1) sharpen(id.data, sr.w, sr.h, P.shp);
+  sharpen(id.data, sr.w, sr.h, P.shp);
   const c = new OffscreenCanvas(sr.w, sr.h), ctx = c.getContext("2d");
   if (!ctx) throw new Error("sin lienzo 2D");
   ctx.putImageData(id, 0, 0);
-  const out = turn(c, k, scale);
-  if (scale < 1) {
-    const x = out.getContext("2d");
-    if (x) { const od = x.getImageData(0, 0, out.width, out.height); sharpen(od.data, out.width, out.height, P.shp); x.putImageData(od, 0, 0); }
-  }
+  return turn(c, k);
+}
+
+/* La foto final a resolución completa: revelada entera, girada, enderezada,
+   recortada y, si se pide, reducida a `size` px de lado. */
+function renderFinal(L: Loaded, P: Params, size: number): OffscreenCanvas {
+  const { S } = L, k = mod4((ORIENT_ROT[L.orient] ?? 0) + (P.rot || 0));
+  const FW = (k & 1) ? S.h : S.w, FH = (k & 1) ? S.w : S.h, g = geom(FW, FH, P);
+  const scale = size && Math.max(g.cw, g.ch) > size ? size / Math.max(g.cw, g.ch) : 1;
+  const [vx, vy] = pointToSource(FW / 2 + g.tu, FH / 2 + g.tv, k, S.w, S.h);
+  let id: ImageData | null = new ImageData(S.w, S.h);
+  developSource(S, P, { x: 0, y: 0, w: S.w, h: S.h }, id.data, { cx: vx, cy: vy, r: Math.hypot(g.cw, g.ch) / 2 });
+  const late = scale < 0.75;   // si se reduce mucho, mejor enfocar al final
+  if (!late) sharpen(id.data, S.w, S.h, P.shp);
+  const src = new OffscreenCanvas(S.w, S.h), sctx = src.getContext("2d");
+  if (!sctx) throw new Error("sin lienzo 2D");
+  sctx.putImageData(id, 0, 0); id = null;
+  const img = turn(src, k);
+  const W = Math.max(1, Math.round(g.cw * scale)), H = Math.max(1, Math.round(g.ch * scale));
+  if (W === FW && H === FH && !g.th && scale === 1) return img;   // sin encuadre: tal cual
+  const out = new OffscreenCanvas(W, H), x = out.getContext("2d");
+  if (!x) throw new Error("sin lienzo 2D");
+  x.imageSmoothingQuality = "high";
+  x.translate(W / 2, H / 2); x.scale(scale, scale); x.rotate(g.th); x.translate(-g.tu, -g.tv);
+  x.drawImage(img, -FW / 2, -FH / 2);
+  if (late) { const od = x.getImageData(0, 0, W, H); sharpen(od.data, W, H, P.shp); x.putImageData(od, 0, 0); }
   return out;
 }
 
@@ -85,13 +103,13 @@ self.onmessage = async (e: MessageEvent<{ id: number; req: Req }>) => {
       post({ id, ok: img }, [img.data.buffer]);
     } else if (req.t === "zoom") {
       if (!cur) throw new Error("no hay foto abierta");
-      const bitmap = render(cur, { ...req.P, vig: 0 }, req.rect, 0).transferToImageBitmap();
+      const bitmap = renderRect(cur, { ...req.P, vig: 0 }, req.rect).transferToImageBitmap();
       post({ id, ok: bitmap }, [bitmap]);
     } else if (req.t === "export") {
       const L = req.file ? await load(req.file, !!req.raw) : cur;
       if (!L) throw new Error("no hay foto abierta");
       const P = req.autoEv ? { ...req.P, ev: autoEV(downscale(baseOf(L.S), 500)) } : req.P;
-      const blob = await render(L, P, null, req.size).convertToBlob({ type: req.type, quality: req.q });
+      const blob = await renderFinal(L, P, req.size).convertToBlob({ type: req.type, quality: req.q });
       post({ id, ok: { blob, ev: P.ev } satisfies ExportRes });
     }
   } catch (err) {

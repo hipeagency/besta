@@ -16,7 +16,7 @@ export interface Params {
   mat: number; grain: number; vig: number; shp: number;
   fR: number; fG: number; fB: number; wR: number; wG: number; wB: number;
   hsl: number[];
-  aspect: Aspect; cx: number; cy: number; rot: number;
+  aspect: Aspect; cx: number; cy: number; rot: number; ang: number; cz: number;
 }
 export type Aspect = "orig" | "4:5" | "1:1" | "9:16" | "16:9" | "3:2";
 export interface Img { w: number; h: number; data: Float32Array }
@@ -28,14 +28,14 @@ export interface ImgSource { kind: "img"; w: number; h: number; rgba: Uint8Clamp
 export type Source = RawSource | ImgSource;
 
 /* Lo que forma parte de un «look» y lo que es de cada foto. */
-export const PHOTO_KEYS = ["ev", "aspect", "cx", "cy", "rot"] as const;
+export const PHOTO_KEYS = ["ev", "aspect", "cx", "cy", "rot", "ang", "cz"] as const;
 export type LookParams = Omit<Params, typeof PHOTO_KEYS[number]>;
 
 export const DEF: Params = {
   ev: 0, rec: 40, con: 0, hl: 0, sh: 0, wh: 0, bl: 0, temp: 0, tint: 0, vib: 0, sat: 0, bw: 0,
   hH: 40, hA: 0, sH: 210, sA: 0, mat: 0, grain: 0, vig: 0, shp: 25,
   fR: 0, fG: 0, fB: 0, wR: 0, wG: 0, wB: 0, hsl: new Array(24).fill(0),
-  aspect: "orig", cx: 0, cy: 0, rot: 0,
+  aspect: "orig", cx: 0, cy: 0, rot: 0, ang: 0, cz: 1,
 };
 export function cloneP(p?: Partial<Params>): Params {
   return { ...DEF, ...p, hsl: (p?.hsl && p.hsl.length === 24 ? p.hsl : DEF.hsl).slice() };
@@ -267,13 +267,26 @@ export const ASPECTS: { id: Aspect; label: string; r: number }[] = [
   { id: "orig", label: "original", r: 0 }, { id: "4:5", label: "4:5", r: 4 / 5 }, { id: "1:1", label: "1:1", r: 1 },
   { id: "9:16", label: "9:16", r: 9 / 16 }, { id: "16:9", label: "16:9", r: 16 / 9 }, { id: "3:2", label: "3:2", r: 3 / 2 },
 ];
-export function cropRect(w: number, h: number, P: Params): Rect {
-  const A = ASPECTS.find(a => a.id === P.aspect)?.r ?? 0;
-  if (!A) return { x: 0, y: 0, w, h };
-  let cw = w, ch = Math.round(w / A);
-  if (ch > h) { ch = h; cw = Math.round(h * A); }
-  const x = Math.round((w - cw) / 2 * (1 + P.cx)), y = Math.round((h - ch) / 2 * (1 + P.cy));
-  return { x: Math.max(0, Math.min(w - cw, x)), y: Math.max(0, Math.min(h - ch, y)), w: cw, h: ch };
+/* Encuadre final sobre la imagen ya girada FW×FH: se endereza `ang` grados,
+   el recorte (proporción, acercado `cz`) es el mayor que cabe sin esquinas
+   vacías y se mueve con cx/cy (−1…1) solo hasta donde sigue cabiendo.
+   (tu, tv): centro del recorte respecto al centro de la imagen, en la imagen;
+   (dx, dy): el mismo centro en la vista enderezada. */
+export interface Geom { th: number; cw: number; ch: number; tu: number; tv: number; dx: number; dy: number; a: number; b: number }
+export function geom(FW: number, FH: number, P: Params): Geom {
+  const th = (P.ang || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), ac = Math.abs(c), as = Math.abs(s);
+  const r = ASPECTS.find(x => x.id === P.aspect)?.r || FW / FH;
+  const hm = Math.min(FW / (r * ac + as), FH / (r * as + ac)), z = Math.max(1, P.cz || 1);
+  const ch = hm / z, cw = r * ch;
+  const a = Math.max(0, FW / 2 - (cw / 2) * ac - (ch / 2) * as), b = Math.max(0, FH / 2 - (cw / 2) * as - (ch / 2) * ac);
+  const tu = (P.cx || 0) * a, tv = (P.cy || 0) * b;
+  return { th, cw, ch, tu, tv, dx: tu * c - tv * s, dy: tu * s + tv * c, a, b };
+}
+export const hasFrame = (P: Params) => P.aspect !== "orig" || !!P.ang || (P.cz || 1) > 1;
+/** Punto de la imagen girada k cuartos → punto de la fuente. */
+export function pointToSource(x: number, y: number, k: number, sw: number, sh: number): [number, number] {
+  k = mod4(k);
+  return k === 0 ? [x, y] : k === 1 ? [y, sh - x] : k === 2 ? [sw - x, sh - y] : [sw - y, x];
 }
 
 /* ---------- revelado ---------- */
@@ -307,14 +320,16 @@ function hueVec(hdeg: number): number[] {
 function hash2(x: number, y: number) { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) & 0xffff) / 32767.5 - 1; }
 
 type Px = (r: number, g: number, b: number, x: number, y: number, out: Uint8ClampedArray, o: number) => void;
+/** Centro y radio de la viñeta (por defecto, los del marco). */
+export interface Vig { cx: number; cy: number; r: number }
 /** El revelador para un marco de fw×fh (viñeta y grano se miden en ese marco). */
-function makeDev(P: Params, fw: number, fh: number): Px {
+function makeDev(P: Params, fw: number, fh: number, vf?: Vig): Px {
   const [LR, LG, LB] = buildLUTs(P), N1 = 4095;
   const wr = 1 + P.temp * 0.0035, wb = 1 - P.temp * 0.0035, wg = 1 - P.tint * 0.003;
   const S = 1 + P.sat / 100, V = P.vib / 100, bw = !!P.bw;
   const hv = hueVec(P.hH), sv = hueVec(P.sH), hA = P.hA / 100 * 0.22, sA = P.sA / 100 * 0.16;
   const vig = P.vig / 100 * 0.65, gA = P.grain / 100 * 0.11, gs = 1400 / Math.max(fw, fh);
-  const cxm = fw / 2, cym = fh / 2, rmax = Math.hypot(cxm, cym);
+  const cxm = vf ? vf.cx : fw / 2, cym = vf ? vf.cy : fh / 2, rmax = vf ? vf.r : Math.hypot(fw / 2, fh / 2);
   const H = P.hsl.length === 24 ? P.hsl : DEF.hsl, hslOn = H.some(v => v !== 0);
   return (r, g, b, x, y, out, o) => {
     r *= wr; g *= wg; b *= wb;
@@ -359,9 +374,9 @@ function makeDev(P: Params, fw: number, fh: number): Px {
   };
 }
 /** Revela una imagen de trabajo (o un recorte) a RGBA. */
-export function develop(img: Img, P: Params, rect?: Rect | null, out?: Uint8ClampedArray): Uint8ClampedArray {
+export function develop(img: Img, P: Params, rect?: Rect | null, out?: Uint8ClampedArray, vf?: Vig): Uint8ClampedArray {
   const r = rect ?? { x: 0, y: 0, w: img.w, h: img.h };
-  const px = makeDev(P, r.w, r.h), d = img.data, o8 = out ?? new Uint8ClampedArray(r.w * r.h * 4);
+  const px = makeDev(P, r.w, r.h, vf), d = img.data, o8 = out ?? new Uint8ClampedArray(r.w * r.h * 4);
   for (let y = 0; y < r.h; y++) {
     let s = ((y + r.y) * img.w + r.x) * 3, o = y * r.w * 4;
     for (let x = 0; x < r.w; x++, s += 3, o += 4) px(d[s], d[s + 1], d[s + 2], x, y, o8, o);
@@ -369,8 +384,8 @@ export function develop(img: Img, P: Params, rect?: Rect | null, out?: Uint8Clam
   return o8;
 }
 /** Revela a resolución completa un rectángulo de la fuente (sin girar). */
-export function developSource(S: Source, P: Params, sr: Rect, out: Uint8ClampedArray): Uint8ClampedArray {
-  const px = makeDev(P, sr.w, sr.h), row = new Float32Array(sr.w * 3);
+export function developSource(S: Source, P: Params, sr: Rect, out: Uint8ClampedArray, vf?: Vig): Uint8ClampedArray {
+  const px = makeDev(P, sr.w, sr.h, vf), row = new Float32Array(sr.w * 3);
   for (let y = 0; y < sr.h; y++) {
     srcRow(S, sr.y + y, sr.x, sr.x + sr.w, row);
     let o = y * sr.w * 4;

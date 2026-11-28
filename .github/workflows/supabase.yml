@@ -3,7 +3,7 @@
 # (verify_jwt de cada una en supabase/config.toml).
 # Secretos del repo: SUPABASE_ACCESS_TOKEN; opcionales CF_DEPLOY_HOOK (va a
 # Vault, para que la web se recompile sola) y BANDSINTOWN_APP_ID (secreto
-# de la función de importación).
+# de la función de importación) y ANTHROPIC_API_KEY (asistente de fotos).
 name: supabase
 
 on:
@@ -28,6 +28,7 @@ jobs:
       SUPABASE_PROJECT_REF: vjydiddybwutbcfigtie  # público: va en la URL de la API
       CF_DEPLOY_HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
       BANDSINTOWN_APP_ID: ${{ secrets.BANDSINTOWN_APP_ID }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -47,3 +48,7 @@ jobs:
       - name: Secreto de Bandsintown
         if: env.BANDSINTOWN_APP_ID != ''
         run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" BANDSINTOWN_APP_ID="$BANDSINTOWN_APP_ID" --yes
+
+      - name: Secreto de Anthropic (asistente de fotos)
+        if: env.ANTHROPIC_API_KEY != ''
+        run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" --yes

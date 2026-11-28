@@ -5,7 +5,7 @@
    este navegador. */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { Button, Input, Segmented, useToast } from "@/components/ui";
+import { Button, Input, Segmented, Textarea, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { cx } from "@/lib/format";
 import { api, uid } from "@/data/api";
@@ -14,10 +14,11 @@ import type { Look } from "@/data/types";
 import { useMe } from "@/suite/session";
 import { useMedia } from "../../composicion/audio";
 import {
-  ASPECTS, BAND_COL, BAND_NAMES, DEF, STYLES, analyze, autoEV, autoWB, cloneP, cropRect, develop, downscale, lookOf, makeZip, matchTo, rotateImg, suggest, withLook,
+  ASPECTS, BAND_COL, BAND_NAMES, DEF, STYLES, analyze, autoEV, autoWB, cloneP, develop, downscale, geom, hasFrame, lookOf, makeZip, matchTo, rotateImg, suggest, withLook,
   type Aspect, type Img, type Params, type Suggestion,
 } from "./engine";
 import { Revelador, download, fileKey, loadEdits, saveEdit } from "./client";
+import { ASSISTANT, applyReply, askClaude, canvasJpeg, parseReply, type Turn } from "./assistant";
 
 export default function FotosPage() {
   const desktop = useMedia("(min-width: 1024px)");
@@ -40,7 +41,9 @@ export default function FotosPage() {
 }
 
 interface Item { id: string; file: File; name: string; raw: boolean; thumb: string; orient: number; P: Params; evSet: boolean; edited: boolean; pick: boolean }
-type Tab = "estilos" | "ajustes" | "exportar";
+type Tab = "estilos" | "ajustes" | "claude" | "exportar";
+interface ChatLine { role: "user" | "assistant"; text: string; snap?: string; error?: boolean }
+const ASKS = ["sugiere mejoras para esta foto", "más analógico y vintage", "más limpio y profesional", "pieles más naturales", "look de portada de single"];
 type View = "after" | "split" | "before";
 type Fmt = "jpg" | "jpg-ligera" | "png";
 
@@ -88,6 +91,10 @@ function Fotos() {
   const [size, setSize] = useState(0);
   const [lookName, setLookName] = useState("");
   const [sugs, setSugs] = useState<Suggestion[]>([]);
+  const [chat, setChat] = useState<ChatLine[]>([]);
+  const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
+  const turns = useRef<Turn[]>([]);
   const hist = useRef({ undo: [] as string[], redo: [] as string[], last: "", t: 0 as ReturnType<typeof setTimeout> | 0 });
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const box = useRef<HTMLDivElement>(null);
@@ -153,7 +160,7 @@ function Fotos() {
   const open = async (i: number, list = itemsRef.current) => {
     const it = list[i]; if (!it || busy) return;
     if (hist.current.t) commit();
-    setZoom(null); setCur(i); setBusy("revelando");
+    setZoom(null); setCur(i); setBusy("revelando"); turns.current = []; setChat([]);
     try {
       base.current = null; prev.current = null;
       const r = await dev.current!.call({ t: "open", file: it.file, raw: it.raw });
@@ -176,29 +183,39 @@ function Fotos() {
 
   /* ---- dibujar ---- */
   const lastOut = useRef<Uint8ClampedArray | null>(null);
+  const work = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const img = prev.current, c = cv.current, o = ov.current; if (!img || !c || !o) return;
-      c.width = img.w; c.height = img.h;
-      const ctx = c.getContext("2d"); if (!ctx) return;
-      const data = ctx.createImageData(img.w, img.h);
-      const plain = cloneP({ ev: P.ev, aspect: P.aspect, cx: P.cx, cy: P.cy, rot: P.rot });
+      const g = geom(img.w, img.h, P), vf = { cx: img.w / 2 + g.tu, cy: img.h / 2 + g.tv, r: Math.hypot(g.cw, g.ch) / 2 };
+      const wk = (work.current ??= document.createElement("canvas")); wk.width = img.w; wk.height = img.h;
+      const wctx = wk.getContext("2d"); if (!wctx) return;
+      const data = wctx.createImageData(img.w, img.h);
+      const plain = cloneP({ ev: P.ev, aspect: P.aspect, cx: P.cx, cy: P.cy, rot: P.rot, ang: P.ang, cz: P.cz });
       if (view === "before") develop(img, plain, null, data.data);
       else {
-        develop(img, P, null, data.data); lastOut.current = data.data.slice();
+        develop(img, P, null, data.data, vf); lastOut.current = data.data.slice();
         if (view === "split") {
           const bd = develop(img, plain), sx = Math.round(img.w * split);
           for (let y = 0; y < img.h; y++) { const r = y * img.w * 4; data.data.set(bd.subarray(r, r + sx * 4), r); }
         }
       }
-      ctx.putImageData(data, 0, 0);
+      wctx.putImageData(data, 0, 0);
+      // la vista: la imagen enderezada (las esquinas quedan vacías) y encima el recorte
+      c.width = img.w; c.height = img.h;
+      const ctx = c.getContext("2d"); if (!ctx) return;
+      ctx.clearRect(0, 0, img.w, img.h);
+      if (g.th) { ctx.save(); ctx.imageSmoothingQuality = "high"; ctx.translate(img.w / 2, img.h / 2); ctx.rotate(g.th); ctx.drawImage(wk, -img.w / 2, -img.h / 2); ctx.restore(); }
+      else ctx.drawImage(wk, 0, 0);
       o.width = img.w; o.height = img.h;
       const x = o.getContext("2d"); if (!x) return;
       x.clearRect(0, 0, img.w, img.h);
-      if (P.aspect !== "orig") {
-        const r = cropRect(img.w, img.h, P);
-        x.fillStyle = "rgba(15,11,8,.62)"; x.fillRect(0, 0, img.w, img.h); x.clearRect(r.x, r.y, r.w, r.h);
-        x.strokeStyle = "#E8662C"; x.lineWidth = Math.max(1, img.w / 600); x.strokeRect(r.x, r.y, r.w, r.h);
+      if (hasFrame(P)) {
+        const rx = img.w / 2 + g.dx - g.cw / 2, ry = img.h / 2 + g.dy - g.ch / 2, lw = Math.max(1, img.w / 700);
+        x.fillStyle = "rgba(15,11,8,.66)"; x.fillRect(0, 0, img.w, img.h); x.clearRect(rx, ry, g.cw, g.ch);
+        x.strokeStyle = "rgba(246,230,204,.35)"; x.lineWidth = lw; x.beginPath();
+        for (const f of [1 / 3, 2 / 3]) { x.moveTo(rx + g.cw * f, ry); x.lineTo(rx + g.cw * f, ry + g.ch); x.moveTo(rx, ry + g.ch * f); x.lineTo(rx + g.cw, ry + g.ch * f); }
+        x.stroke(); x.strokeStyle = "#E8662C"; x.lineWidth = lw * 2; x.strokeRect(rx, ry, g.cw, g.ch);
       }
       if (view === "split") {
         const sx = img.w * split, lw = Math.max(2, img.w / 420), fs = Math.round(img.w / 70 + 8);
@@ -247,13 +264,24 @@ function Fotos() {
     z.addEventListener("pointermove", mv); z.addEventListener("pointerup", up);
   };
 
-  /* ---- cortinilla ---- */
-  const dragSplit = (e: RPointerEvent<HTMLDivElement>) => {
-    if (view !== "split") return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const mv = (ev: PointerEvent | RPointerEvent) => setSplit(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)));
-    mv(e);
-    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
+  /* ---- cortinilla y recuadro: arrastrar sobre la foto ---- */
+  const dragOnPhoto = (e: RPointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), img = prev.current; if (!img) return;
+    if (view === "split") {
+      const mv = (ev: PointerEvent | RPointerEvent) => setSplit(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)));
+      mv(e);
+      const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
+      addEventListener("pointermove", mv); addEventListener("pointerup", up);
+      return;
+    }
+    if (!hasFrame(Pref.current)) return;
+    e.preventDefault();
+    const k = img.w / r.width, p0 = Pref.current, g = geom(img.w, img.h, p0), c = Math.cos(g.th), sn = Math.sin(g.th), x0 = e.clientX, y0 = e.clientY;
+    const mv = (ev: PointerEvent) => {
+      const dX = (ev.clientX - x0) * k, dY = (ev.clientY - y0) * k, du = dX * c + dY * sn, dv = -dX * sn + dY * c;
+      patch({ cx: g.a ? Math.max(-1, Math.min(1, p0.cx + du / g.a)) : 0, cy: g.b ? Math.max(-1, Math.min(1, p0.cy + dv / g.b)) : 0 });
+    };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); commit(); };
     addEventListener("pointermove", mv); addEventListener("pointerup", up);
   };
 
@@ -321,6 +349,27 @@ function Fotos() {
       setItems(l => l.map((x, i) => (i === curRef.current ? x : list[i] ?? x)));
       setBusy(null); toast(n ? `${n} ${n === 1 ? "foto igualada" : "fotos igualadas"} a la referencia` : "no hay fotos marcadas que igualar", n ? "ok" : "error");
     } catch (e) { fail(e); }
+  };
+
+  /* ---- Claude ---- */
+  const ask = async (q: string) => {
+    const it = itemsRef.current[curRef.current], c = cv.current;
+    if (!q.trim() || !it || !c || asking) return;
+    if (hist.current.t) commit();
+    if (view !== "after") { setView("after"); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }
+    const data = { ajustes_actuales: lookOf(Pref.current), exposicion: Pref.current.ev, analisis: lastOut.current ? analyze(lastOut.current) : null, foto: it.raw ? "RAW Sony A6300" : "foto de móvil (JPG)" };
+    const user = `${q.trim()}\n\nDatos: ${JSON.stringify(data)}`;
+    setQuestion(""); setChat(l => [...l, { role: "user", text: q.trim() }]); setAsking(true);
+    try {
+      const reply = parseReply(await askClaude([...turns.current, { role: "user", content: user }], await canvasJpeg(c)));
+      const before = JSON.stringify(Pref.current), { next, changed } = applyReply(Pref.current, reply.ajustes);
+      if (changed) setP(next, true);
+      turns.current = [...turns.current, { role: "user" as const, content: user }, { role: "assistant" as const, content: JSON.stringify(reply) }].slice(-8);
+      setChat(l => [...l, { role: "assistant", text: reply.mensaje || "hecho", snap: changed ? before : undefined }]);
+    } catch (e) {
+      setChat(l => [...l, { role: "assistant", text: e instanceof Error ? e.message : String(e), error: true }]);
+    }
+    setAsking(false);
   };
 
   /* ---- exportar ---- */
@@ -408,7 +457,7 @@ function Fotos() {
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); void addFiles(e.dataTransfer.files); }}
             className="relative flex-1 min-h-0 rounded-[20px] bg-marco grid place-items-center overflow-hidden">
-            <div className="relative" style={{ display: ready && !zoom ? "block" : "none" }} onPointerDown={dragSplit}>
+            <div className={cx("relative touch-none", view !== "split" && hasFrame(P) && "cursor-move")} style={{ display: ready && !zoom ? "block" : "none" }} onPointerDown={dragOnPhoto}>
               <canvas ref={cv} className="block rounded-[6px]" style={{ maxWidth: boxSize.w - 32, maxHeight: boxSize.h - 32 }} />
               <canvas ref={ov} className="absolute inset-0 w-full h-full pointer-events-none" />
             </div>
@@ -431,7 +480,7 @@ function Fotos() {
             <span className="w-px h-6 bg-crema/15 mx-1" />
             <Button size="sm" variant="quiet" disabled={!h.undo.length && !h.t} onClick={undo}><Icon name="deshacer" size={14} />deshacer</Button>
             <Button size="sm" variant="quiet" disabled={!h.redo.length} onClick={redo}>rehacer</Button>
-            <Button size="sm" variant="quiet" disabled={!ready} onClick={() => setP(cloneP({ ev: P.ev, rot: P.rot }), true)}>restablecer</Button>
+            <Button size="sm" variant="quiet" disabled={!ready} onClick={() => setP(withLook(Pref.current, {}), true)} title="quita estilo y ajustes; conserva exposición y encuadre">restablecer</Button>
             <span className="flex-1" />
             <span className="font-mono text-xs text-crema/55">{zoom ? "100 %: arrastra para moverte" : view === "split" ? "arrastra la línea · mantén \\ para ver el antes" : "⌘Z deshace · mantén \\ para ver el antes"}</span>
           </div>
@@ -441,7 +490,7 @@ function Fotos() {
         <aside className="min-h-0 border-l border-crema/10 flex flex-col">
           <div className="p-4 pb-2 flex flex-col gap-3">
             <canvas ref={hc} width={344} height={56} className="w-full h-14 rounded-xl bg-noche" aria-label="histograma" />
-            <Segmented<Tab> value={tab} onChange={setTab} options={[{ value: "estilos", label: "estilos" }, { value: "ajustes", label: "ajustes" }, { value: "exportar", label: "exportar" }]} />
+            <Segmented<Tab> value={tab} onChange={setTab} options={[{ value: "estilos", label: "estilos" }, { value: "ajustes", label: "ajustes" }, ...(ASSISTANT ? [{ value: "claude" as const, label: "claude" }] : []), { value: "exportar", label: "exportar" }]} />
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-8 flex flex-col gap-6">
             {tab === "estilos" && <>
@@ -511,15 +560,50 @@ function Fotos() {
               <Group title="curvas por canal" hint="Levantar o bajar negros y blancos de cada canal: es lo que da el aire de película.">
                 {CURVAS.map(r => <Slider key={r[0]} r={r} P={P} onChange={patch} />)}
               </Group>
-              <Group title="encuadre">
+              <Group title="encuadre" action={hasFrame(P) || P.rot ? <Button size="sm" variant="quiet" onClick={() => patch({ aspect: "orig", cx: 0, cy: 0, ang: 0, cz: 1 }, true)}>quitar recorte</Button> : undefined}
+                hint="Arrastra el recuadro sobre la foto para moverlo. Al enderezar se recortan solas las esquinas vacías.">
                 <Chips<Aspect> value={P.aspect} options={ASPECTS.map(a => ({ id: a.id, label: a.label }))} onChange={a => patch({ aspect: a, cx: 0, cy: 0 }, true)} />
-                {P.aspect !== "orig" && <>
+                <Range label="enderezar" value={P.ang} min={-15} max={15} step={0.1} text={`${P.ang > 0 ? "+" : ""}${P.ang.toFixed(1)}°`}
+                  onChange={v => patch({ ang: v })} onReset={() => patch({ ang: 0 }, true)} />
+                <Range label="acercar" value={P.cz} min={1} max={3} step={0.01} text={`×${P.cz.toFixed(2)}`}
+                  onChange={v => patch({ cz: v })} onReset={() => patch({ cz: 1, cx: 0, cy: 0 }, true)} />
+                {hasFrame(P) && <>
                   <Slider r={["cx", "mover ←→", -1, 1, 0.01]} P={P} onChange={patch} />
                   <Slider r={["cy", "mover ↑↓", -1, 1, 0.01]} P={P} onChange={patch} />
                 </>}
                 <div className="flex gap-2">
-                  <Button size="sm" disabled={!ready} onClick={() => patch({ rot: (P.rot + 3) % 4 }, true)}>↺ girar</Button>
-                  <Button size="sm" disabled={!ready} onClick={() => patch({ rot: (P.rot + 1) % 4 }, true)}>↻ girar</Button>
+                  <Button size="sm" disabled={!ready} onClick={() => patch({ rot: (P.rot + 3) % 4, cx: 0, cy: 0 }, true)}>↺ girar 90°</Button>
+                  <Button size="sm" disabled={!ready} onClick={() => patch({ rot: (P.rot + 1) % 4, cx: 0, cy: 0 }, true)}>↻ girar 90°</Button>
+                </div>
+              </Group>
+            </>}
+
+            {tab === "claude" && ASSISTANT && <>
+              <Group title="asistente" hint="Claude ve la foto tal como está ahora (una copia pequeña, no el RAW) y tus ajustes. Lo que propone se aplica al momento y se puede deshacer.">
+                {chat.length > 0 && (
+                  <div className="flex flex-col gap-2" aria-live="polite">
+                    {chat.map((m, i) => (
+                      <div key={i} className={cx("rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap", m.role === "user" ? "self-end max-w-[88%] bg-tubo-alto" : m.error ? "bg-tubo text-crema/70" : "bg-tubo")}>
+                        {m.text}
+                        {m.snap && (
+                          <div className="flex gap-1.5 mt-2">
+                            <Button size="sm" variant="quiet" onClick={() => { hist.current.undo.push(hist.current.last); restore(m.snap!); setChat(l => l.map((x, j) => (j === i ? { ...x, snap: undefined } : x))); }}>deshacer</Button>
+                            <Button size="sm" variant="quiet" disabled={addLook.pending} onClick={() => void addLook.run({ id: uid("look-"), name: `idea de claude ${looks.length + 1}`, params: lookOf(Pref.current) as unknown as Record<string, unknown>, by: me.name, createdAt: new Date().toISOString() }).then(() => toast("guardado en los estilos de la banda", "ok"), fail)}>guardar como estilo</Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {asking && <p className="font-mono text-xs text-senal tracking-wider">PENSANDO…</p>}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {ASKS.map(q => <button key={q} type="button" disabled={!ready || asking} onClick={() => void ask(q)} className="h-9 px-3 rounded-full text-sm border-[1.5px] border-crema/20 hover:border-crema/50 disabled:opacity-40">{q}</button>)}
+                </div>
+                <Textarea value={question} onChange={e => setQuestion(e.target.value)} rows={3} placeholder="p. ej.: quiero un look de portada, cálido pero con pieles naturales"
+                  onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void ask(question); }} aria-label="pregunta para Claude" />
+                <div className="flex gap-2">
+                  <Button variant="primary" disabled={!ready || asking || !question.trim()} onClick={() => void ask(question)}>pedir a Claude</Button>
+                  {chat.length > 0 && <Button variant="quiet" disabled={asking} onClick={() => { turns.current = []; setChat([]); }}>nueva conversación</Button>}
                 </div>
               </Group>
             </>}

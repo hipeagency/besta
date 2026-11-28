@@ -13,6 +13,7 @@ escriben en el esquema `besta` (ver `../migrations/20261029100000_besta_v2.sql`)
 | `public-forms` | web (POST `{type: "lead" \| "merch" \| "subscribe", …}`) | no | contratación, solicitud de merch y «avísame» (+ Brevo) |
 | `order-actions` | suite (POST `{action: "refund" \| "resend", orderId}`) | sí, módulo `entradas` | devolución en Stripe / reenvío de entradas |
 | `taquilla` | suite (POST `{action: "card" \| "status" \| "cancel", …}`) | sí, módulo `puerta` o `entradas` | cobro con tarjeta en la puerta: pedido de taquilla + Stripe Checkout que se enseña en QR; pregunta a Stripe si ya está pagado. Efectivo y Bizum van por `besta.door_sale` |
+| `foto-asistente` | suite (POST `{messages: [{role, content}], image}`) | sí, módulo `visuales` | asistente de revelado: Claude mira una copia pequeña de la foto y propone ajustes → `{text}` (JSON con `mensaje` y `ajustes`) |
 | `invite-user` | suite (POST `{name, email, role, scopes?, instrument?, band?}`) | sí, admin | invitación de Supabase Auth + ficha en `besta.members` |
 | `bandsintown-import` | pg_cron, diario 06:00 Madrid | no (`x-cron-secret`) | conciertos de Bandsintown → `besta.gigs` |
 | `reminders` | pg_cron, cada hora | no (`x-cron-secret`) | «gracias» el día después del concierto |
@@ -43,6 +44,8 @@ Supabase solo. El resto:
 | `ALLOWED_ORIGINS` | otros orígenes con CORS, separados por comas; admite `*` (p. ej. `https://*.besta.workers.dev`) |
 | `BANDSINTOWN_APP_ID` | app_id de la API de Bandsintown |
 | `CRON_SECRET` | cadena larga aleatoria; la misma que se guarda en Vault como `cron_secret` |
+| `ANTHROPIC_API_KEY` | clave de la API de Claude para el asistente de fotos (`foto-asistente`). Sin ella, el asistente avisa de que no está configurado |
+| `ANTHROPIC_MODEL` | opcional: modelo del asistente (por defecto `claude-sonnet-5-5`) |
 
 ```sh
 supabase secrets set \

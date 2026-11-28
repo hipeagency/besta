@@ -451,3 +451,6 @@ verify_jwt = true
 
 [functions.newsletter]
 verify_jwt = true
+
+[functions.foto-asistente]
+verify_jwt = true
