@@ -26,7 +26,7 @@ export const NAV: NavItem[] = [
   { id: "inicio", name: "inicio", path: "/", icon: "inicio", group: "", desc: "lo urgente de un vistazo" },
   { id: "ensayos", name: "ensayos", path: "/ensayos", icon: "ensayos", group: "MÚSICA", desc: "repertorio, setlists y directo" },
   { id: "composicion", name: "composición", path: "/composicion", icon: "composicion", group: "MÚSICA", desc: "ideas, demos y letras" },
-  { id: "visuales", name: "visuales", path: "/visuales", icon: "visuales", group: "MÚSICA", desc: "muro CRT y videolyrics", desktopOnly: true },
+  { id: "visuales", name: "visuales", path: "/visuales", icon: "visuales", group: "MÚSICA", desc: "muro CRT, videolyrics y fotos", desktopOnly: true },
   { id: "bolos", name: "bolos", path: "/bolos", icon: "bolos", group: "BOLOS", desc: "la ficha de cada concierto" },
   { id: "presupuestos", name: "presupuestos", path: "/presupuestos", icon: "presupuestos", group: "BOLOS", desc: "solicitudes y ofertas" },
   { id: "rider", name: "rider", path: "/rider", icon: "rider", group: "BOLOS", desc: "rider técnico y escenario" },

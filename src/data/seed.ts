@@ -6,7 +6,7 @@
    ========================================================= */
 import type {
   Member, Gig, TicketEvent, Order, Ticket, Song, Setlist, Idea, Rider,
-  Quote, Lead, Product, MerchMove, MerchRequest, Subscriber, Expense, Income, Settlement, AuditEntry, Settings,
+  Quote, Lead, Product, MerchMove, MerchRequest, Subscriber, Expense, Income, Settlement, AuditEntry, Settings, Look,
 } from "./types";
 import { RIDER_TEMPLATE } from "./riderTemplate";
 
@@ -32,6 +32,7 @@ export interface DB {
   audit: AuditEntry[];
   categories: string[];
   settings: Settings[];
+  looks: Look[];
 }
 
 const members: Member[] = [
@@ -325,6 +326,7 @@ export function createSeed(): DB {
     products, moves, requests, subscribers: [] as Subscriber[], expenses, incomes, settlements, audit,
     categories: ["viajes", "local", "instrumentos", "material", "comida", "directo", "otros"],
     settings: [],  // sin documento, la checklist usa DEFAULT_TASKS
+    looks: [],     // estilos de foto: los crea la banda desde el revelado
   };
 }
 

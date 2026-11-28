@@ -405,6 +405,11 @@ export interface Settings { id: ID; tasks?: Task[]; gear?: RiderGear[] }  // gea
 
 export interface AuditEntry { id: ID; who: string; action: string; at: ISODateTime }
 
+/* Estilos de foto de la banda (revelado en visuales → fotos). `params`
+   son los ajustes de color y tono del editor; la exposición y el
+   encuadre son de cada foto y no van aquí. */
+export interface Look { id: ID; name: string; params: Record<string, unknown>; by?: string; createdAt: ISODateTime }
+
 // ---------- avisos a la lista (newsletter) ----------
 export interface NewsInput { topic: Topic; subject: string; title: string; body: string; ctaLabel?: string; ctaUrl?: string; image?: string }
 export interface NewsStats {

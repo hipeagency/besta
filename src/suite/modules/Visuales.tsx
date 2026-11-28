@@ -1,6 +1,7 @@
 /* Visuales: el estudio del muro CRT y la portada flotante (ahora dentro
-   de la suite, en /visuales/estudio), los videolyrics y, cuando haya
-   backend, las sesiones guardadas por bolo. */
+   de la suite, en /visuales/estudio), el revelado de fotos
+   (/visuales/fotos), los videolyrics y, cuando haya backend, las
+   sesiones guardadas por bolo. */
 import { Link } from "react-router";
 import { Page } from "@/suite/Shell";
 import { useCollection } from "@/data/hooks";
@@ -33,6 +34,17 @@ export default function Visuales() {
           </div>
         </div>
       </Link>
+
+      <Card>
+        <CardTitle action={<Pill tone="senal">nuevo</Pill>}>revelado de fotos</CardTitle>
+        <p className="text-sm text-crema/70 mb-3 max-w-[640px]">
+          Los RAW de las sesiones y las fotos del móvil, con los estilos de la banda: analógicos, limpios o en blanco y negro.
+          Se revelan en tu ordenador, no se sube ninguna foto; los estilos que guardes los ve toda la banda.
+        </p>
+        <Link to="/visuales/fotos" className="inline-flex items-center gap-2 h-11 px-[18px] rounded-full bg-crema text-noche font-semibold text-[15px] hover:brightness-95">
+          revelar fotos <Icon name="flecha" size={14} />
+        </Link>
+      </Card>
 
       <Card>
         <CardTitle action={<Pill tone="senal">nuevo</Pill>}>videolyrics</CardTitle>

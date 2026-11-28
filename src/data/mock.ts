@@ -25,7 +25,13 @@ function load(): DB {
   if (isBrowser) {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) { db = JSON.parse(raw) as DB; return db; }
+      if (raw) {
+        db = JSON.parse(raw) as DB;
+        // Colecciones nuevas (p. ej. «looks»): se añaden vacías sin borrar lo que hubiera.
+        const seed = createSeed() as unknown as Record<string, unknown>, cur = db as unknown as Record<string, unknown>;
+        for (const k of Object.keys(seed)) if (cur[k] === undefined) cur[k] = seed[k];
+        return db;
+      }
     } catch { /* almacenamiento bloqueado: seguimos en memoria */ }
   }
   db = createSeed();
