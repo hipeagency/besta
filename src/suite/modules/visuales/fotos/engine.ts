@@ -17,8 +17,10 @@ export interface Params {
   fR: number; fG: number; fB: number; wR: number; wG: number; wB: number;
   hsl: number[];
   aspect: Aspect; cx: number; cy: number; rot: number; ang: number; cz: number;
+  /** Recorte elegido a mano: [x, y, ancho, alto] en fracciones de la vista enderezada; null = el automático. */
+  crop: number[] | null;
 }
-export type Aspect = "orig" | "4:5" | "1:1" | "9:16" | "16:9" | "3:2";
+export type Aspect = "libre" | "orig" | "4:5" | "1:1" | "9:16" | "1.91:1" | "16:9" | "3:2";
 export interface Img { w: number; h: number; data: Float32Array }
 export interface Rect { x: number; y: number; w: number; h: number }
 interface RawInfo { w: number; h: number; comp: number; bps: number; off: number; count: number; curve: number[] | null; cfa: number[] }
@@ -28,17 +30,18 @@ export interface ImgSource { kind: "img"; w: number; h: number; rgba: Uint8Clamp
 export type Source = RawSource | ImgSource;
 
 /* Lo que forma parte de un «look» y lo que es de cada foto. */
-export const PHOTO_KEYS = ["ev", "aspect", "cx", "cy", "rot", "ang", "cz"] as const;
+export const PHOTO_KEYS = ["ev", "aspect", "cx", "cy", "rot", "ang", "cz", "crop"] as const;
 export type LookParams = Omit<Params, typeof PHOTO_KEYS[number]>;
 
 export const DEF: Params = {
   ev: 0, rec: 40, con: 0, hl: 0, sh: 0, wh: 0, bl: 0, temp: 0, tint: 0, vib: 0, sat: 0, bw: 0,
   hH: 40, hA: 0, sH: 210, sA: 0, mat: 0, grain: 0, vig: 0, shp: 25,
   fR: 0, fG: 0, fB: 0, wR: 0, wG: 0, wB: 0, hsl: new Array(24).fill(0),
-  aspect: "orig", cx: 0, cy: 0, rot: 0, ang: 0, cz: 1,
+  aspect: "orig", cx: 0, cy: 0, rot: 0, ang: 0, cz: 1, crop: null,
 };
 export function cloneP(p?: Partial<Params>): Params {
-  return { ...DEF, ...p, hsl: (p?.hsl && p.hsl.length === 24 ? p.hsl : DEF.hsl).slice() };
+  const crop = p?.crop && p.crop.length === 4 && p.crop.every(Number.isFinite) ? p.crop.slice() : null;
+  return { ...DEF, ...p, hsl: (p?.hsl && p.hsl.length === 24 ? p.hsl : DEF.hsl).slice(), crop };
 }
 export function lookOf(p: Partial<Params>): LookParams {
   const o = cloneP(p) as Partial<Params>;
@@ -264,9 +267,13 @@ export function rectToSource(r: Rect, k: number, sw: number, sh: number): Rect {
   return { x: sw - r.y - r.h, y: r.x, w: r.h, h: r.w };
 }
 export const ASPECTS: { id: Aspect; label: string; r: number }[] = [
-  { id: "orig", label: "original", r: 0 }, { id: "4:5", label: "4:5", r: 4 / 5 }, { id: "1:1", label: "1:1", r: 1 },
-  { id: "9:16", label: "9:16", r: 9 / 16 }, { id: "16:9", label: "16:9", r: 16 / 9 }, { id: "3:2", label: "3:2", r: 3 / 2 },
+  { id: "libre", label: "libre", r: 0 }, { id: "orig", label: "original", r: 0 },
+  { id: "4:5", label: "4:5 · post", r: 4 / 5 }, { id: "1:1", label: "1:1", r: 1 }, { id: "9:16", label: "9:16 · stories", r: 9 / 16 },
+  { id: "1.91:1", label: "1.91:1", r: 1.91 }, { id: "16:9", label: "16:9", r: 16 / 9 }, { id: "3:2", label: "3:2", r: 3 / 2 },
 ];
+/** Proporción que manda al recortar (null = libre). */
+export const ratioOf = (P: Params, FW: number, FH: number): number | null =>
+  P.aspect === "libre" ? null : P.aspect === "orig" ? FW / FH : ASPECTS.find(a => a.id === P.aspect)?.r ?? null;
 /* Encuadre final sobre la imagen ya girada FW×FH: se endereza `ang` grados,
    el recorte (proporción, acercado `cz`) es el mayor que cabe sin esquinas
    vacías y se mueve con cx/cy (−1…1) solo hasta donde sigue cabiendo.
@@ -282,7 +289,43 @@ export function geom(FW: number, FH: number, P: Params): Geom {
   const tu = (P.cx || 0) * a, tv = (P.cy || 0) * b;
   return { th, cw, ch, tu, tv, dx: tu * c - tv * s, dy: tu * s + tv * c, a, b };
 }
-export const hasFrame = (P: Params) => P.aspect !== "orig" || !!P.ang || (P.cz || 1) > 1;
+export const hasFrame = (P: Params) => !!P.crop || (P.aspect !== "orig" && P.aspect !== "libre") || !!P.ang || (P.cz || 1) > 1;
+
+/* El recorte final en la vista enderezada (coordenadas de FW×FH, esquina
+   arriba-izquierda) y su centro en la imagen sin enderezar (tu, tv). */
+export interface Frame { th: number; x: number; y: number; w: number; h: number; tu: number; tv: number }
+export function frameOf(FW: number, FH: number, P: Params): Frame {
+  const th = (P.ang || 0) * Math.PI / 180;
+  let x: number, y: number, w: number, h: number;
+  if (P.crop) { x = P.crop[0] * FW; y = P.crop[1] * FH; w = P.crop[2] * FW; h = P.crop[3] * FH; }
+  else { const g = geom(FW, FH, P); w = g.cw; h = g.ch; x = FW / 2 + g.dx - w / 2; y = FH / 2 + g.dy - h / 2; }
+  const dx = x + w / 2 - FW / 2, dy = y + h / 2 - FH / 2, c = Math.cos(th), s = Math.sin(th);
+  return { th, x, y, w, h, tu: dx * c + dy * s, tv: -dx * s + dy * c };
+}
+export interface Box { x: number; y: number; w: number; h: number }
+/** ¿El recuadro cae entero dentro de la foto enderezada `th`? */
+export function insideImage(FW: number, FH: number, th: number, r: Box): boolean {
+  const c = Math.cos(th), s = Math.sin(th), e = 0.5;
+  for (const [X, Y] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) {
+    const vx = X - FW / 2, vy = Y - FH / 2, u = vx * c + vy * s, v = -vx * s + vy * c;
+    if (Math.abs(u) > FW / 2 + e || Math.abs(v) > FH / 2 + e) return false;
+  }
+  return true;
+}
+/** El recuadro, encogido sobre su centro lo justo para que quepa (o el mayor centrado si no). */
+export function fitBox(FW: number, FH: number, th: number, r: Box, ratio: number | null): Box {
+  if (insideImage(FW, FH, th, r)) return r;
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, at = (k: number) => ({ x: cx - r.w * k / 2, y: cy - r.h * k / 2, w: r.w * k, h: r.h * k });
+  if (insideImage(FW, FH, th, at(0.05))) { let lo = 0.05, hi = 1; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (insideImage(FW, FH, th, at(m))) lo = m; else hi = m; } return at(lo); }
+  return maxBox(FW, FH, th, ratio ?? r.w / r.h);
+}
+/** El mayor recuadro de proporción `ratio` centrado que cabe en la foto enderezada. */
+export function maxBox(FW: number, FH: number, th: number, ratio: number): Box {
+  const ac = Math.abs(Math.cos(th)), as = Math.abs(Math.sin(th));
+  const h = Math.min(FW / (ratio * ac + as), FH / (ratio * as + ac)), w = ratio * h;
+  return { x: (FW - w) / 2, y: (FH - h) / 2, w, h };
+}
+export const boxToCrop = (FW: number, FH: number, r: Box): number[] => [r.x / FW, r.y / FH, r.w / FW, r.h / FH];
 /** Punto de la imagen girada k cuartos → punto de la fuente. */
 export function pointToSource(x: number, y: number, k: number, sw: number, sh: number): [number, number] {
   k = mod4(k);
@@ -319,13 +362,34 @@ function hueVec(hdeg: number): number[] {
 }
 function hash2(x: number, y: number) { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) & 0xffff) / 32767.5 - 1; }
 
+/* Balance de blancos: en el centro del deslizador actúa suave (como siempre)
+   y hacia los extremos llega mucho más lejos, para poder neutralizar una luz
+   de atardecer. g = fuerza de temperatura, h = de matiz (ambas impares). */
+const gT = (t: number) => 0.0035 * t * (1 + 1.6 * (t / 100) ** 2);
+const gM = (m: number) => 0.003 * m * (1 + (m / 100) ** 2);
+/** Ganancias [rojo, verde, azul] para una temperatura y un matiz. */
+export function wbGains(temp: number, tint: number): [number, number, number] {
+  const g = gT(temp); return [Math.exp(g), Math.exp(-gM(tint)), Math.exp(-g)];
+}
+const invert = (f: (v: number) => number, target: number) => {   // f creciente en −100…100
+  let lo = -100, hi = 100; if (target <= f(lo)) return -100; if (target >= f(hi)) return 100;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (f(m) < target) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+};
+/** Temperatura y matiz que dejan neutro un color lineal (R, G, B), con el tope de ±100. */
+export function wbFor(R: number, G: number, B: number): { temp: number; tint: number } {
+  const temp = Math.round(invert(gT, Math.log(B / R) / 2));
+  const [wr, , wb] = wbGains(temp, 0), m = (R * wr + B * wb) / 2;
+  return { temp, tint: Math.round(invert(gM, Math.log(G / m))) };
+}
+
 type Px = (r: number, g: number, b: number, x: number, y: number, out: Uint8ClampedArray, o: number) => void;
 /** Centro y radio de la viñeta (por defecto, los del marco). */
 export interface Vig { cx: number; cy: number; r: number }
 /** El revelador para un marco de fw×fh (viñeta y grano se miden en ese marco). */
 function makeDev(P: Params, fw: number, fh: number, vf?: Vig): Px {
   const [LR, LG, LB] = buildLUTs(P), N1 = 4095;
-  const wr = 1 + P.temp * 0.0035, wb = 1 - P.temp * 0.0035, wg = 1 - P.tint * 0.003;
+  const [wr, wg, wb] = wbGains(P.temp, P.tint);
   const S = 1 + P.sat / 100, V = P.vib / 100, bw = !!P.bw;
   const hv = hueVec(P.hH), sv = hueVec(P.sH), hA = P.hA / 100 * 0.22, sA = P.sA / 100 * 0.16;
   const vig = P.vig / 100 * 0.65, gA = P.grain / 100 * 0.11, gs = 1400 / Math.max(fw, fh);
@@ -426,17 +490,17 @@ function meanRGB(img: Img): number[] {
 }
 const clampN = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
 export function autoWB(img: Img): { temp: number; tint: number } {
-  const [R, G, B] = meanRGB(img), q = B / R, t = (q - 1) / (0.0035 * (q + 1)), gi = (R + B) / 2 / G, tint = (1 - gi) / 0.003;
-  return { temp: clampN(t * 0.6, -100, 100), tint: clampN(tint * 0.6, -100, 100) };
+  const [R, G, B] = meanRGB(img), w = wbFor(R, G, B);
+  return { temp: clampN(w.temp * 0.6, -100, 100), tint: clampN(w.tint * 0.6, -100, 100) };   // a medias: respeta la luz
 }
 /** Exposición, temperatura y matiz para que `img` se parezca a `ref` revelada con `PR`. */
 export function matchTo(img: Img, ref: Img, PR: Params): { ev: number; temp: number; tint: number } {
   const ev = Math.max(-3, Math.min(3, Math.round((autoEV(img) + PR.ev - autoEV(ref)) * 10) / 10));
   const a = meanRGB(img), b = meanRGB(ref);
-  const ra = a[2] / a[0], rb = (b[2] / b[0]) * (1 - PR.temp * 0.0035) / (1 + PR.temp * 0.0035);
-  const q = ra / rb, t = (q - 1) / (0.0035 * (q + 1));
-  const ga = a[1] / ((a[0] + a[2]) / 2), gb = (b[1] / ((b[0] + b[2]) / 2)) * (1 - PR.tint * 0.003), tint = (1 - gb / ga) / 0.003;
-  return { ev, temp: clampN(t, -60, 60), tint: clampN(tint, -40, 40) };
+  const temp = invert(gT, gT(PR.temp) + Math.log((a[2] / a[0]) / (b[2] / b[0])) / 2);
+  const rho = (c: number[]) => c[1] / ((c[0] + c[2]) / 2);
+  const tint = invert(gM, gM(PR.tint) + Math.log(rho(a) / rho(b)));
+  return { ev, temp: clampN(temp, -100, 100), tint: clampN(tint, -60, 60) };
 }
 export interface Analysis { clip: number; crush: number; mean: number; p5: number; p95: number; chroma: number }
 export function analyze(u8: Uint8ClampedArray): Analysis {

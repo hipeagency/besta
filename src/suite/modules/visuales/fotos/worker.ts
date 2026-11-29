@@ -2,7 +2,7 @@
    bloquear la pantalla. Guarda la foto abierta para el zoom y la
    exportación; las del lote las abre, las revela y las suelta. */
 import {
-  ORIENT_ROT, autoEV, baseOf, decodeMosaic, developSource, downscale, geom, imgSource, mod4, parseARW, pointToSource, rectToSource, rotateImg, sharpen,
+  ORIENT_ROT, autoEV, baseOf, decodeMosaic, developSource, downscale, frameOf, imgSource, mod4, parseARW, pointToSource, rectToSource, rotateImg, sharpen,
   type Img, type Params, type Rect, type Source,
 } from "./engine";
 
@@ -63,23 +63,23 @@ function renderRect(L: Loaded, P: Params, rect: Rect): OffscreenCanvas {
    recortada y, si se pide, reducida a `size` px de lado. */
 function renderFinal(L: Loaded, P: Params, size: number): OffscreenCanvas {
   const { S } = L, k = mod4((ORIENT_ROT[L.orient] ?? 0) + (P.rot || 0));
-  const FW = (k & 1) ? S.h : S.w, FH = (k & 1) ? S.w : S.h, g = geom(FW, FH, P);
-  const scale = size && Math.max(g.cw, g.ch) > size ? size / Math.max(g.cw, g.ch) : 1;
-  const [vx, vy] = pointToSource(FW / 2 + g.tu, FH / 2 + g.tv, k, S.w, S.h);
+  const FW = (k & 1) ? S.h : S.w, FH = (k & 1) ? S.w : S.h, f = frameOf(FW, FH, P);
+  const scale = size && Math.max(f.w, f.h) > size ? size / Math.max(f.w, f.h) : 1;
+  const [vx, vy] = pointToSource(FW / 2 + f.tu, FH / 2 + f.tv, k, S.w, S.h);
   let id: ImageData | null = new ImageData(S.w, S.h);
-  developSource(S, P, { x: 0, y: 0, w: S.w, h: S.h }, id.data, { cx: vx, cy: vy, r: Math.hypot(g.cw, g.ch) / 2 });
+  developSource(S, P, { x: 0, y: 0, w: S.w, h: S.h }, id.data, { cx: vx, cy: vy, r: Math.hypot(f.w, f.h) / 2 });
   const late = scale < 0.75;   // si se reduce mucho, mejor enfocar al final
   if (!late) sharpen(id.data, S.w, S.h, P.shp);
   const src = new OffscreenCanvas(S.w, S.h), sctx = src.getContext("2d");
   if (!sctx) throw new Error("sin lienzo 2D");
   sctx.putImageData(id, 0, 0); id = null;
   const img = turn(src, k);
-  const W = Math.max(1, Math.round(g.cw * scale)), H = Math.max(1, Math.round(g.ch * scale));
-  if (W === FW && H === FH && !g.th && scale === 1) return img;   // sin encuadre: tal cual
+  const W = Math.max(1, Math.round(f.w * scale)), H = Math.max(1, Math.round(f.h * scale));
+  if (W === FW && H === FH && !f.th && scale === 1) return img;   // sin encuadre: tal cual
   const out = new OffscreenCanvas(W, H), x = out.getContext("2d");
   if (!x) throw new Error("sin lienzo 2D");
   x.imageSmoothingQuality = "high";
-  x.translate(W / 2, H / 2); x.scale(scale, scale); x.rotate(g.th); x.translate(-g.tu, -g.tv);
+  x.translate(W / 2, H / 2); x.scale(scale, scale); x.rotate(f.th); x.translate(-f.tu, -f.tv);
   x.drawImage(img, -FW / 2, -FH / 2);
   if (late) { const od = x.getImageData(0, 0, W, H); sharpen(od.data, W, H, P.shp); x.putImageData(od, 0, 0); }
   return out;

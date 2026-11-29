@@ -14,8 +14,8 @@ import type { Look } from "@/data/types";
 import { useMe } from "@/suite/session";
 import { useMedia } from "../../composicion/audio";
 import {
-  ASPECTS, BAND_COL, BAND_NAMES, DEF, STYLES, analyze, autoEV, autoWB, cloneP, develop, downscale, geom, hasFrame, lookOf, makeZip, matchTo, rotateImg, suggest, withLook,
-  type Aspect, type Img, type Params, type Suggestion,
+  ASPECTS, BAND_COL, BAND_NAMES, DEF, STYLES, analyze, autoEV, autoWB, cloneP, develop, downscale, boxToCrop, fitBox, frameOf, hasFrame, insideImage, lookOf, maxBox, ratioOf, wbFor, makeZip, matchTo, rotateImg, suggest, withLook,
+  type Aspect, type Box, type Frame, type Img, type Params, type Suggestion,
 } from "./engine";
 import { Revelador, download, fileKey, loadEdits, saveEdit } from "./client";
 import { ASSISTANT, applyReply, askClaude, canvasJpeg, parseReply, type Turn } from "./assistant";
@@ -87,6 +87,9 @@ function Fotos() {
   const [band, setBand] = useState(1);
   const [refIdx, setRefIdx] = useState(-1);
   const [zoom, setZoom] = useState<{ fx: number; fy: number } | null>(null);
+  const [cropMode, setCropMode] = useState(false);
+  const [picking, setPicking] = useState(false);   // cuentagotas de balance de blancos
+  const angBase = useRef<number[] | null | undefined>(undefined);   // recorte al empezar a enderezar
   const [fmt, setFmt] = useState<Fmt>("jpg");
   const [size, setSize] = useState(0);
   const [lookName, setLookName] = useState("");
@@ -120,6 +123,7 @@ function Fotos() {
   }, []);
   const commit = useCallback(() => {
     const h = hist.current; if (h.t) { clearTimeout(h.t); h.t = 0; }
+    angBase.current = undefined;
     const s = JSON.stringify(Pref.current); if (s === h.last) return;
     if (h.last) h.undo.push(h.last); if (h.undo.length > 80) h.undo.shift();
     h.last = s; h.redo = []; persist(Pref.current); rerender();
@@ -160,7 +164,7 @@ function Fotos() {
   const open = async (i: number, list = itemsRef.current) => {
     const it = list[i]; if (!it || busy) return;
     if (hist.current.t) commit();
-    setZoom(null); setCur(i); setBusy("revelando"); turns.current = []; setChat([]);
+    setZoom(null); setCropMode(false); setCur(i); setBusy("revelando"); turns.current = []; setChat([]);
     try {
       base.current = null; prev.current = null;
       const r = await dev.current!.call({ t: "open", file: it.file, raw: it.raw });
@@ -168,67 +172,67 @@ function Fotos() {
       let p = cloneP(it.P);
       if (!it.evSet) { p = cloneP({ ...p, ev: autoEV(small.current) }); setItems(l => l.map((x, j) => (j === i ? { ...x, evSet: true, P: p } : x))); }
       hist.current = { undo: [], redo: [], last: JSON.stringify(p), t: 0 };
-      Pref.current = p; setPState(p); makePreview(p.rot); bump();
+      Pref.current = p; setPState(p); makePreview(p, false); bump();
     } catch (e) { fail(e); return; }
     setBusy(null);
   };
 
-  /* La vista previa: la imagen de trabajo reducida al tamaño del visor. */
-  const makePreview = (rot: number) => {
-    if (!base.current) return;
-    const d = window.devicePixelRatio || 1, side = Math.min(1800, Math.max(700, Math.ceil(Math.max(boxSize.w, boxSize.h) * d)));
-    prev.current = rotateImg(downscale(base.current, side), rot);
+  /* La vista previa: la imagen de trabajo reducida a lo que pide el visor.
+     Con un recorte cerrado se usa más resolución para que no se vea blando. */
+  const fracOf = (p: Params) => {
+    const b = base.current; if (!b) return 1;
+    const odd = (p.rot || 0) & 1, FW = odd ? b.h : b.w, FH = odd ? b.w : b.h, f = frameOf(FW, FH, p);
+    return Math.max(0.05, Math.min(1, Math.max(f.w / FW, f.h / FH)));
   };
-  useEffect(() => { if (base.current) { makePreview(P.rot); bump(); } }, [boxSize.w, boxSize.h, P.rot]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makePreview = (p: Params, crop: boolean) => {
+    if (!base.current) return;
+    const need = Math.max(boxSize.w, boxSize.h) * (window.devicePixelRatio || 1) / (crop ? 1 : fracOf(p));
+    prev.current = rotateImg(downscale(base.current, Math.min(3000, Math.max(700, Math.ceil(need)))), p.rot);
+  };
+  const fracKey = Math.round(fracOf(P) * 10);
+  useEffect(() => { if (base.current) { makePreview(Pref.current, cropMode); bump(); } }, [boxSize.w, boxSize.h, P.rot, cropMode, fracKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* ---- dibujar ---- */
+  /* ---- dibujar ----
+     Normal: el visor enseña la foto ya enderezada y recortada (lo que se exporta).
+     Recortando: la foto entera enderezada, el recuadro y sus tiradores. */
   const lastOut = useRef<Uint8ClampedArray | null>(null);
-  const work = useRef<HTMLCanvasElement | null>(null);
+  const work = useRef<HTMLCanvasElement | null>(null), workB = useRef<HTMLCanvasElement | null>(null);
+  const pxPerCss = (FW: number, FH: number) => Math.max(FW / Math.max(1, boxSize.w - 32), FH / Math.max(1, boxSize.h - 32), 0.5);
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const img = prev.current, c = cv.current, o = ov.current; if (!img || !c || !o) return;
-      const g = geom(img.w, img.h, P), vf = { cx: img.w / 2 + g.tu, cy: img.h / 2 + g.tv, r: Math.hypot(g.cw, g.ch) / 2 };
-      const wk = (work.current ??= document.createElement("canvas")); wk.width = img.w; wk.height = img.h;
-      const wctx = wk.getContext("2d"); if (!wctx) return;
-      const data = wctx.createImageData(img.w, img.h);
-      const plain = cloneP({ ev: P.ev, aspect: P.aspect, cx: P.cx, cy: P.cy, rot: P.rot, ang: P.ang, cz: P.cz });
-      if (view === "before") develop(img, plain, null, data.data);
-      else {
-        develop(img, P, null, data.data, vf); lastOut.current = data.data.slice();
-        if (view === "split") {
-          const bd = develop(img, plain), sx = Math.round(img.w * split);
-          for (let y = 0; y < img.h; y++) { const r = y * img.w * 4; data.data.set(bd.subarray(r, r + sx * 4), r); }
-        }
+      const FW = img.w, FH = img.h, f = frameOf(FW, FH, P);
+      const paint = (ref: { current: HTMLCanvasElement | null }, p: Params, vig?: { cx: number; cy: number; r: number }) => {
+        const wk = (ref.current ??= document.createElement("canvas")); wk.width = FW; wk.height = FH;
+        const x = wk.getContext("2d"); if (!x) return null;
+        const d = x.createImageData(FW, FH); develop(img, p, null, d.data, vig); x.putImageData(d, 0, 0);
+        return { wk, d: d.data };
+      };
+      const after = view !== "before" ? paint(work, P, { cx: FW / 2 + f.tu, cy: FH / 2 + f.tv, r: Math.hypot(f.w, f.h) / 2 }) : null;
+      const before = view !== "after" ? paint(workB, withLook(P, {})) : null;
+      const shown = (view === "before" ? before : after) ?? after ?? before; if (!shown) return;
+      if (after) lastOut.current = after.d.slice();
+      drawHist(hc.current, shown.d);
+      const ctx = c.getContext("2d"), x = o.getContext("2d"); if (!ctx || !x) return;
+      if (cropMode) {
+        c.width = FW; c.height = FH; o.width = FW; o.height = FH;
+        ctx.save(); ctx.imageSmoothingQuality = "high"; ctx.translate(FW / 2, FH / 2); ctx.rotate(f.th); ctx.drawImage(shown.wk, -FW / 2, -FH / 2); ctx.restore();
+        drawCropUI(x, FW, FH, f, pxPerCss(FW, FH));
+        return;
       }
-      wctx.putImageData(data, 0, 0);
-      // la vista: la imagen enderezada (las esquinas quedan vacías) y encima el recorte
-      c.width = img.w; c.height = img.h;
-      const ctx = c.getContext("2d"); if (!ctx) return;
-      ctx.clearRect(0, 0, img.w, img.h);
-      if (g.th) { ctx.save(); ctx.imageSmoothingQuality = "high"; ctx.translate(img.w / 2, img.h / 2); ctx.rotate(g.th); ctx.drawImage(wk, -img.w / 2, -img.h / 2); ctx.restore(); }
-      else ctx.drawImage(wk, 0, 0);
-      o.width = img.w; o.height = img.h;
-      const x = o.getContext("2d"); if (!x) return;
-      x.clearRect(0, 0, img.w, img.h);
-      if (hasFrame(P)) {
-        const rx = img.w / 2 + g.dx - g.cw / 2, ry = img.h / 2 + g.dy - g.ch / 2, lw = Math.max(1, img.w / 700);
-        x.fillStyle = "rgba(15,11,8,.66)"; x.fillRect(0, 0, img.w, img.h); x.clearRect(rx, ry, g.cw, g.ch);
-        x.strokeStyle = "rgba(246,230,204,.35)"; x.lineWidth = lw; x.beginPath();
-        for (const f of [1 / 3, 2 / 3]) { x.moveTo(rx + g.cw * f, ry); x.lineTo(rx + g.cw * f, ry + g.ch); x.moveTo(rx, ry + g.ch * f); x.lineTo(rx + g.cw, ry + g.ch * f); }
-        x.stroke(); x.strokeStyle = "#E8662C"; x.lineWidth = lw * 2; x.strokeRect(rx, ry, g.cw, g.ch);
+      const d = window.devicePixelRatio || 1, sc = Math.min((Math.max(1, boxSize.w - 32) * d) / f.w, (Math.max(1, boxSize.h - 32) * d) / f.h) || 1;
+      const W = Math.max(1, Math.round(f.w * sc)), H = Math.max(1, Math.round(f.h * sc));
+      c.width = W; c.height = H; o.width = W; o.height = H;
+      const framed = (src: HTMLCanvasElement) => { ctx.save(); ctx.imageSmoothingQuality = "high"; ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.rotate(f.th); ctx.translate(-f.tu, -f.tv); ctx.drawImage(src, -FW / 2, -FH / 2); ctx.restore(); };
+      framed(shown.wk);
+      if (view === "split" && before) {
+        const sx = Math.round(W * split);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, sx, H); ctx.clip(); framed(before.wk); ctx.restore();
+        drawSplit(x, W, H, sx);
       }
-      if (view === "split") {
-        const sx = img.w * split, lw = Math.max(2, img.w / 420), fs = Math.round(img.w / 70 + 8);
-        x.fillStyle = "#F6E6CC"; x.fillRect(sx - lw / 2, 0, lw, img.h);
-        x.beginPath(); x.arc(sx, img.h / 2, fs, 0, Math.PI * 2); x.fill();
-        x.fillStyle = "#0F0B08"; x.font = `500 ${fs}px "DM Mono", monospace`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("⇆", sx, img.h / 2);
-        x.fillStyle = "#F6E6CCdd"; x.font = `500 ${Math.round(fs * 0.8)}px "DM Mono", monospace`; x.textBaseline = "top";
-        x.textAlign = "left"; x.fillText("ANTES", 14, 14); x.textAlign = "right"; x.fillText("DESPUÉS", img.w - 14, 14);
-      }
-      drawHist(hc.current, data.data);
     });
     return () => cancelAnimationFrame(id);
-  }, [P, view, split, ver]);
+  }, [P, view, split, ver, cropMode, boxSize.w, boxSize.h]);
 
   // sugerencias: con calma, cuando se para de mover
   useEffect(() => {
@@ -264,29 +268,95 @@ function Fotos() {
     z.addEventListener("pointermove", mv); z.addEventListener("pointerup", up);
   };
 
-  /* ---- cortinilla y recuadro: arrastrar sobre la foto ---- */
-  const dragOnPhoto = (e: RPointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect(), img = prev.current; if (!img) return;
-    if (view === "split") {
+  /* ---- arrastrar sobre la foto: cortinilla o recuadro de recorte ---- */
+  const onPhotoDown = (e: RPointerEvent<HTMLDivElement>) => {
+    const img = prev.current, c = cv.current; if (!img || !c) return;
+    const r = c.getBoundingClientRect(), kx = c.width / r.width;
+    if (picking) {   // cuentagotas: el punto tocado pasa a ser neutro
+      const X = (e.clientX - r.left) * kx, Y = (e.clientY - r.top) * kx, f = frameOf(img.w, img.h, Pref.current), co = Math.cos(f.th), si = Math.sin(f.th);
+      let ox: number, oy: number, cxI: number, cyI: number;
+      if (cropMode) { ox = X - img.w / 2; oy = Y - img.h / 2; cxI = 0; cyI = 0; }
+      else { const sc = c.width / f.w; ox = (X - c.width / 2) / sc; oy = (Y - c.height / 2) / sc; cxI = f.tu; cyI = f.tv; }
+      const ix = img.w / 2 + cxI + ox * co + oy * si, iy = img.h / 2 + cyI - ox * si + oy * co;
+      const wb = neutralAt(img, ix, iy);
+      setPicking(false);
+      if (!wb) { toast("ese punto está fuera de la foto o demasiado oscuro o quemado; prueba en un gris o blanco con detalle", "error"); return; }
+      patch(wb, true); toast(`balance desde el punto: temperatura ${wb.temp}, matiz ${wb.tint}`);
+      return;
+    }
+    if (!cropMode) {
+      if (view !== "split") return;
       const mv = (ev: PointerEvent | RPointerEvent) => setSplit(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)));
       mv(e);
       const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
       addEventListener("pointermove", mv); addEventListener("pointerup", up);
       return;
     }
-    if (!hasFrame(Pref.current)) return;
+    const FW = img.w, FH = img.h, p0 = Pref.current, f = frameOf(FW, FH, p0), start: Box = { x: f.x, y: f.y, w: f.w, h: f.h };
+    const hit = hitCrop((e.clientX - r.left) * kx, (e.clientY - r.top) * kx, start, 12 * kx);
+    if (!hit) return;
     e.preventDefault();
-    const k = img.w / r.width, p0 = Pref.current, g = geom(img.w, img.h, p0), c = Math.cos(g.th), sn = Math.sin(g.th), x0 = e.clientX, y0 = e.clientY;
+    const ratio = ratioOf(p0, FW, FH), min = Math.min(FW, FH) * 0.06, x0 = e.clientX, y0 = e.clientY;
     const mv = (ev: PointerEvent) => {
-      const dX = (ev.clientX - x0) * k, dY = (ev.clientY - y0) * k, du = dX * c + dY * sn, dv = -dX * sn + dY * c;
-      patch({ cx: g.a ? Math.max(-1, Math.min(1, p0.cx + du / g.a)) : 0, cy: g.b ? Math.max(-1, Math.min(1, p0.cy + dv / g.b)) : 0 });
+      const want = resizeBox(start, hit, (ev.clientX - x0) * kx, (ev.clientY - y0) * kx, ratio, min);
+      let box = want;
+      if (!insideImage(FW, FH, f.th, want)) {   // hasta donde quepa
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (insideImage(FW, FH, f.th, lerpBox(start, want, m))) lo = m; else hi = m; }
+        box = lerpBox(start, want, lo);
+      }
+      patch({ crop: boxToCrop(FW, FH, box), cx: 0, cy: 0, cz: 1 });
     };
     const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); commit(); };
     addEventListener("pointermove", mv); addEventListener("pointerup", up);
   };
+  const onPhotoHover = (e: RPointerEvent<HTMLDivElement>) => {
+    const img = prev.current, c = cv.current; if (!cropMode || !img || !c || e.buttons) return;
+    const r = c.getBoundingClientRect(), kx = c.width / r.width, f = frameOf(img.w, img.h, Pref.current);
+    const h = hitCrop((e.clientX - r.left) * kx, (e.clientY - r.top) * kx, f, 12 * kx);
+    e.currentTarget.style.cursor = !h ? "default" : h === "move" ? "move" : `${h}-resize`;
+  };
+
+  /* ---- recorte: proporción y enderezado ---- */
+  const viewDims = () => { const img = prev.current; return img ? { FW: img.w, FH: img.h } : null; };
+  const setAspect = (a: Aspect) => {
+    const v = viewDims(); if (!v) { patch({ aspect: a }, true); return; }
+    const p = cloneP({ ...Pref.current, aspect: a }), th = p.ang * Math.PI / 180, ratio = ratioOf(p, v.FW, v.FH);
+    const f = frameOf(v.FW, v.FH, Pref.current);
+    const box = ratio === null ? { x: f.x, y: f.y, w: f.w, h: f.h } : maxBox(v.FW, v.FH, th, ratio);
+    patch({ aspect: a, crop: boxToCrop(v.FW, v.FH, box), cx: 0, cy: 0, cz: 1 }, true);
+    setCropMode(true);
+  };
+  const setAngle = (ang: number) => {
+    const v = viewDims(), p = Pref.current;
+    if (angBase.current === undefined) angBase.current = p.crop;   // el recorte de antes de enderezar
+    const b = angBase.current;
+    if (!v || !b) { patch({ ang }); return; }
+    const box = fitBox(v.FW, v.FH, ang * Math.PI / 180, { x: b[0] * v.FW, y: b[1] * v.FH, w: b[2] * v.FW, h: b[3] * v.FH }, ratioOf(p, v.FW, v.FH));
+    patch({ ang, crop: boxToCrop(v.FW, v.FH, box) });
+  };
+  const clearCrop = () => patch({ aspect: "orig", crop: null, ang: 0, cz: 1, cx: 0, cy: 0 }, true);
+  const turn90 = (d: 1 | 3) => patch({ rot: (Pref.current.rot + d) % 4, crop: null, cx: 0, cy: 0, cz: 1 }, true);
+
+  /* ---- quitar fotos de la lista ---- */
+  const removeItem = (i: number) => {
+    if (busy) return;
+    if (hist.current.t) commit();
+    const list = itemsRef.current, gone = list[i]; if (!gone) return;
+    const next = list.filter((_, j) => j !== i), c = curRef.current;
+    if (gone.thumb) URL.revokeObjectURL(gone.thumb);
+    setRefIdx(r => (r === i ? -1 : r > i ? r - 1 : r));
+    itemsRef.current = next; setItems(next);
+    if (i === c) {
+      curRef.current = -1; setCur(-1);
+      if (next.length) void open(Math.min(i, next.length - 1), next);
+      else { base.current = null; prev.current = null; small.current = null; lastOut.current = null; setDims(null); setCropMode(false); setZoom(null); bump(); }
+    } else if (i < c) { curRef.current = c - 1; setCur(c - 1); }
+    toast(`«${gone.name}» fuera de la lista`);
+  };
 
   /* ---- teclado ---- */
-  const keys = useRef({ undo, redo, open, view, setView }); keys.current = { undo, redo, open, view, setView };
+  const keys = useRef({ undo, redo, open, view, setView, cropMode, setCropMode, removeItem }); keys.current = { undo, redo, open, view, setView, cropMode, setCropMode, removeItem };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -298,6 +368,8 @@ function Fotos() {
         const up = (ev: KeyboardEvent) => { if (ev.key === "\\") { k.setView(was); removeEventListener("keyup", up); } };
         addEventListener("keyup", up);
       }
+      else if (k.cropMode && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); k.setCropMode(false); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && curRef.current >= 0 && !(el.tagName === "INPUT")) { e.preventDefault(); k.removeItem(curRef.current); }
       else if (e.altKey && e.key === "ArrowRight") void k.open(curRef.current + 1);
       else if (e.altKey && e.key === "ArrowLeft" && curRef.current > 0) void k.open(curRef.current - 1);
     };
@@ -444,6 +516,11 @@ function Fotos() {
                   className={cx("absolute top-1 right-1 size-7 grid place-items-center rounded-full bg-noche/70", i === refIdx ? "text-senal" : "text-crema/45 hover:text-crema")}>
                   <Icon name="estrella" size={14} />
                 </button>
+                <button type="button" aria-label={`quitar ${x.name} de la lista`} title="quitar de la lista (no borra el archivo)"
+                  onClick={e => { e.stopPropagation(); removeItem(i); }}
+                  className="absolute top-1 right-9 size-7 grid place-items-center rounded-full bg-noche/70 text-crema/45 hover:text-crema">
+                  <Icon name="x" size={12} />
+                </button>
                 {x.edited && <span className="absolute bottom-6 right-1.5 size-2 rounded-full bg-senal" />}
                 <span className="absolute inset-x-0 bottom-0 px-1.5 py-0.5 bg-noche/80 font-mono text-[10px] truncate">{x.name}{x.raw ? "" : " · móvil"}</span>
               </div>
@@ -457,7 +534,7 @@ function Fotos() {
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); void addFiles(e.dataTransfer.files); }}
             className="relative flex-1 min-h-0 rounded-[20px] bg-marco grid place-items-center overflow-hidden">
-            <div className={cx("relative touch-none", view !== "split" && hasFrame(P) && "cursor-move")} style={{ display: ready && !zoom ? "block" : "none" }} onPointerDown={dragOnPhoto}>
+            <div className={cx("relative touch-none select-none", picking && "cursor-crosshair")} style={{ display: ready && !zoom ? "block" : "none" }} onPointerDown={onPhotoDown} onPointerMove={onPhotoHover}>
               <canvas ref={cv} className="block rounded-[6px]" style={{ maxWidth: boxSize.w - 32, maxHeight: boxSize.h - 32 }} />
               <canvas ref={ov} className="absolute inset-0 w-full h-full pointer-events-none" />
             </div>
@@ -476,13 +553,15 @@ function Fotos() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Segmented<View> size="sm" value={view} onChange={setView} options={[{ value: "after", label: "después" }, { value: "split", label: "antes | después" }, { value: "before", label: "antes" }]} />
-            <Button size="sm" variant={zoom ? "light" : "ghost"} disabled={!ready} onClick={() => setZoom(z => (z ? null : { fx: 0.5, fy: 0.4 }))}>100 %</Button>
+            <Button size="sm" variant={cropMode ? "primary" : "ghost"} disabled={!ready} onClick={() => { setZoom(null); setPicking(false); setCropMode(m => !m); }}>{cropMode ? "listo" : "recortar"}</Button>
+            <Button size="sm" variant={picking ? "light" : "ghost"} disabled={!ready || !!zoom} onClick={() => setPicking(v => !v)} title="haz clic en algo blanco o gris de la foto">cuentagotas</Button>
+            <Button size="sm" variant={zoom ? "light" : "ghost"} disabled={!ready || cropMode} onClick={() => setZoom(z => (z ? null : { fx: 0.5, fy: 0.4 }))}>100 %</Button>
             <span className="w-px h-6 bg-crema/15 mx-1" />
             <Button size="sm" variant="quiet" disabled={!h.undo.length && !h.t} onClick={undo}><Icon name="deshacer" size={14} />deshacer</Button>
             <Button size="sm" variant="quiet" disabled={!h.redo.length} onClick={redo}>rehacer</Button>
             <Button size="sm" variant="quiet" disabled={!ready} onClick={() => setP(withLook(Pref.current, {}), true)} title="quita estilo y ajustes; conserva exposición y encuadre">restablecer</Button>
             <span className="flex-1" />
-            <span className="font-mono text-xs text-crema/55">{zoom ? "100 %: arrastra para moverte" : view === "split" ? "arrastra la línea · mantén \\ para ver el antes" : "⌘Z deshace · mantén \\ para ver el antes"}</span>
+            <span className="font-mono text-xs text-crema/55">{picking ? "clic en algo que deba ser blanco o gris" : cropMode ? "arrastra esquinas, lados o el recuadro · intro para terminar" : zoom ? "100 %: arrastra para moverte" : view === "split" ? "arrastra la línea · mantén \\ para ver el antes" : "⌘Z deshace · supr quita la foto de la lista"}</span>
           </div>
         </section>
 
@@ -538,6 +617,7 @@ function Fotos() {
               </Group>
               <Group title="color" action={<div className="flex gap-1">
                 <Button size="sm" variant="quiet" disabled={!ready} onClick={() => small.current && patch(autoWB(small.current), true)}>auto balance</Button>
+                <Button size="sm" variant={picking ? "light" : "quiet"} disabled={!ready} onClick={() => { setZoom(null); setPicking(v => !v); }}>cuentagotas</Button>
                 <Button size="sm" variant={P.bw ? "light" : "quiet"} disabled={!ready} onClick={() => patch({ bw: P.bw ? 0 : 1 }, true)}>b/n</Button>
               </div>}>
                 {COLOR.map(r => <Slider key={r[0]} r={r} P={P} onChange={patch} />)}
@@ -560,20 +640,15 @@ function Fotos() {
               <Group title="curvas por canal" hint="Levantar o bajar negros y blancos de cada canal: es lo que da el aire de película.">
                 {CURVAS.map(r => <Slider key={r[0]} r={r} P={P} onChange={patch} />)}
               </Group>
-              <Group title="encuadre" action={hasFrame(P) || P.rot ? <Button size="sm" variant="quiet" onClick={() => patch({ aspect: "orig", cx: 0, cy: 0, ang: 0, cz: 1 }, true)}>quitar recorte</Button> : undefined}
-                hint="Arrastra el recuadro sobre la foto para moverlo. Al enderezar se recortan solas las esquinas vacías.">
-                <Chips<Aspect> value={P.aspect} options={ASPECTS.map(a => ({ id: a.id, label: a.label }))} onChange={a => patch({ aspect: a, cx: 0, cy: 0 }, true)} />
+              <Group title="recorte" action={hasFrame(P) ? <Button size="sm" variant="quiet" onClick={clearCrop}>quitar recorte</Button> : undefined}
+                hint="En «recortar» arrastra las esquinas o los lados para ajustar y el recuadro para moverlo. Con una proporción elegida, se mantiene; en «libre», no. Al enderezar se recortan solas las esquinas vacías.">
+                <Button block variant={cropMode ? "light" : "primary"} disabled={!ready} onClick={() => { setZoom(null); setPicking(false); setCropMode(m => !m); }}>{cropMode ? "listo" : "recortar"}</Button>
+                <Chips<Aspect> value={P.aspect} options={ASPECTS.map(a => ({ id: a.id, label: a.label }))} onChange={setAspect} />
                 <Range label="enderezar" value={P.ang} min={-15} max={15} step={0.1} text={`${P.ang > 0 ? "+" : ""}${P.ang.toFixed(1)}°`}
-                  onChange={v => patch({ ang: v })} onReset={() => patch({ ang: 0 }, true)} />
-                <Range label="acercar" value={P.cz} min={1} max={3} step={0.01} text={`×${P.cz.toFixed(2)}`}
-                  onChange={v => patch({ cz: v })} onReset={() => patch({ cz: 1, cx: 0, cy: 0 }, true)} />
-                {hasFrame(P) && <>
-                  <Slider r={["cx", "mover ←→", -1, 1, 0.01]} P={P} onChange={patch} />
-                  <Slider r={["cy", "mover ↑↓", -1, 1, 0.01]} P={P} onChange={patch} />
-                </>}
+                  onChange={setAngle} onReset={() => { setAngle(0); commit(); }} />
                 <div className="flex gap-2">
-                  <Button size="sm" disabled={!ready} onClick={() => patch({ rot: (P.rot + 3) % 4, cx: 0, cy: 0 }, true)}>↺ girar 90°</Button>
-                  <Button size="sm" disabled={!ready} onClick={() => patch({ rot: (P.rot + 1) % 4, cx: 0, cy: 0 }, true)}>↻ girar 90°</Button>
+                  <Button size="sm" disabled={!ready} onClick={() => turn90(3)}>↺ girar 90°</Button>
+                  <Button size="sm" disabled={!ready} onClick={() => turn90(1)}>↻ girar 90°</Button>
                 </div>
               </Group>
             </>}
@@ -711,4 +786,82 @@ function LookCard({ name, sub, p, img, ev, disabled, onClick, onDelete }: {
       )}
     </div>
   );
+}
+
+/* ── recorte: tiradores ── */
+type Hit = "move" | "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+function hitCrop(px: number, py: number, b: Box, tol: number): Hit | null {
+  const L = b.x, T = b.y, R = b.x + b.w, B = b.y + b.h, nearX = (v: number) => Math.abs(px - v) <= tol, nearY = (v: number) => Math.abs(py - v) <= tol;
+  const inX = px > L - tol && px < R + tol, inY = py > T - tol && py < B + tol;
+  if (nearX(L) && nearY(T)) return "nw"; if (nearX(R) && nearY(T)) return "ne";
+  if (nearX(L) && nearY(B)) return "sw"; if (nearX(R) && nearY(B)) return "se";
+  if (nearY(T) && inX) return "n"; if (nearY(B) && inX) return "s";
+  if (nearX(L) && inY) return "w"; if (nearX(R) && inY) return "e";
+  if (px > L && px < R && py > T && py < B) return "move";
+  return null;
+}
+function resizeBox(b: Box, hit: Hit, dx: number, dy: number, ratio: number | null, min: number): Box {
+  if (hit === "move") return { ...b, x: b.x + dx, y: b.y + dy };
+  const R0 = b.x + b.w, B0 = b.y + b.h;
+  let L = b.x, T = b.y, R = R0, B = B0;
+  if (hit.includes("w")) L = Math.min(R0 - min, b.x + dx);
+  if (hit.includes("e")) R = Math.max(b.x + min, R0 + dx);
+  if (hit.includes("n")) T = Math.min(B0 - min, b.y + dy);
+  if (hit.includes("s")) B = Math.max(b.y + min, B0 + dy);
+  if (ratio) {
+    let w = R - L, h = B - T;
+    if (hit === "n" || hit === "s") { w = h * ratio; const cx = b.x + b.w / 2; L = cx - w / 2; R = cx + w / 2; }
+    else if (hit === "e" || hit === "w") { h = w / ratio; const cy = b.y + b.h / 2; T = cy - h / 2; B = cy + h / 2; }
+    else {
+      if (w / h > ratio) h = w / ratio; else w = h * ratio;
+      if (hit.includes("w")) L = R - w; else R = L + w;
+      if (hit.includes("n")) T = B - h; else B = T + h;
+    }
+  }
+  return { x: L, y: T, w: R - L, h: B - T };
+}
+const lerpBox = (a: Box, b: Box, t: number): Box => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
+
+function drawCropUI(x: CanvasRenderingContext2D, FW: number, FH: number, f: Frame, k: number) {
+  x.clearRect(0, 0, FW, FH);
+  x.fillStyle = "rgba(15,11,8,.68)"; x.fillRect(0, 0, FW, FH); x.clearRect(f.x, f.y, f.w, f.h);
+  const lw = Math.max(1, k);
+  x.strokeStyle = "rgba(246,230,204,.45)"; x.lineWidth = lw; x.beginPath();
+  for (const t of [1 / 3, 2 / 3]) { x.moveTo(f.x + f.w * t, f.y); x.lineTo(f.x + f.w * t, f.y + f.h); x.moveTo(f.x, f.y + f.h * t); x.lineTo(f.x + f.w, f.y + f.h * t); }
+  x.stroke();
+  x.strokeStyle = "#E8662C"; x.lineWidth = lw * 2; x.strokeRect(f.x, f.y, f.w, f.h);
+  // tiradores: esquinas en L y marcas en el centro de cada lado
+  const L = 16 * k, t = 4 * k; x.fillStyle = "#F6E6CC";
+  for (const [cx, cy, sx, sy] of [[f.x, f.y, 1, 1], [f.x + f.w, f.y, -1, 1], [f.x, f.y + f.h, 1, -1], [f.x + f.w, f.y + f.h, -1, -1]]) {
+    x.fillRect(sx > 0 ? cx - t / 2 : cx - L + t / 2, cy - t / 2, L, t);
+    x.fillRect(cx - t / 2, sy > 0 ? cy - t / 2 : cy - L + t / 2, t, L);
+  }
+  const m = 12 * k;
+  x.fillRect(f.x + f.w / 2 - m / 2, f.y - t / 2, m, t); x.fillRect(f.x + f.w / 2 - m / 2, f.y + f.h - t / 2, m, t);
+  x.fillRect(f.x - t / 2, f.y + f.h / 2 - m / 2, t, m); x.fillRect(f.x + f.w - t / 2, f.y + f.h / 2 - m / 2, t, m);
+}
+
+function drawSplit(x: CanvasRenderingContext2D, W: number, H: number, sx: number) {
+  const lw = Math.max(2, W / 420), fs = Math.round(W / 70 + 8);
+  x.clearRect(0, 0, W, H);
+  x.fillStyle = "#F6E6CC"; x.fillRect(sx - lw / 2, 0, lw, H);
+  x.beginPath(); x.arc(sx, H / 2, fs, 0, Math.PI * 2); x.fill();
+  x.fillStyle = "#0F0B08"; x.font = `500 ${fs}px "DM Mono", monospace`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("⇆", sx, H / 2);
+  x.fillStyle = "#F6E6CCdd"; x.font = `500 ${Math.round(fs * 0.8)}px "DM Mono", monospace`; x.textBaseline = "top";
+  x.textAlign = "left"; x.fillText("ANTES", 14, 14); x.textAlign = "right"; x.fillText("DESPUÉS", W - 14, 14);
+}
+
+/* ── cuentagotas: temperatura y matiz para que ese punto quede neutro ── */
+function neutralAt(img: Img, x: number, y: number): { temp: number; tint: number } | null {
+  const cx = Math.round(x), cy = Math.round(y), rad = Math.max(2, Math.round(Math.max(img.w, img.h) / 400));
+  let R = 0, G = 0, B = 0, n = 0;
+  for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
+    const px = cx + i, py = cy + j; if (px < 0 || py < 0 || px >= img.w || py >= img.h) continue;
+    const o = (py * img.w + px) * 3; R += img.data[o]; G += img.data[o + 1]; B += img.data[o + 2]; n++;
+  }
+  if (!n) return null;
+  R /= n; G /= n; B /= n;
+  const L = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+  if (L < 0.01 || Math.max(R, G, B) > 0.98) return null;   // sin información fiable
+  return wbFor(R, G, B);
 }
