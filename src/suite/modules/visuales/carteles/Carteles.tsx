@@ -37,7 +37,7 @@ function blank(layout: Layout, gigs: Gig[]): PosterDesign {
     case "bolo": return { ...base, name: g ? `bolo ${gigTitle(g)}` : "bolo", kicker: "en directo", ...(g ? fromGig(g) : { title: "barcelona", date: "12.12", subtitle: "sala · 21:00" }) };
     case "gira": return { ...base, name: "gira", title: `gira ${new Date().getFullYear() + (new Date().getMonth() > 9 ? 1 : 0)}`, lines: next.slice(0, 10).map(gigLine), photo: "/img/grupo.jpg", fx: { x: 0.5, y: 0.4, zoom: 1 } };
     case "soldout": return { ...base, name: "sold out", title: "sold out", kicker: "gracias", footer: "nos vemos allí", photo: LIBRARY[6], ...(g ? { date: gigDate(g), subtitle: [gigTitle(g), g.venue].filter(Boolean).join(" · "), gigId: g.id } : { date: "12.12", subtitle: "barcelona · sala" }) };
-    case "anuncio": return { ...base, name: "anuncio", kicker: "nuevo single", title: "no me sale olvidarte", date: "ya disponible", subtitle: "en todas las plataformas", footer: "besta.es", photo: "/img/no-me-sale-olvidarte.jpg", bw: false, darken: 0.1 };
+    case "anuncio": return { ...base, name: "anuncio", kicker: "nuevo single", title: "no me sale olvidarte", date: "ya disponible", subtitle: "en todas las plataformas", footer: "besta.es", photo: "/img/escenario-atardecer.jpg", bw: false, darken: 0.1 };
     case "tipo": return { ...base, name: "solo texto", kicker: "aviso", title: "nueva fecha confirmada", ...(g ? { date: gigDate(g), subtitle: [gigTitle(g), g.venue].filter(Boolean).join(" · "), gigId: g.id } : { date: "12.12", subtitle: "barcelona" }), tone: "senal", photo: undefined, grain: true };
   }
 }
@@ -265,7 +265,7 @@ export default function Carteles() {
             <Panel title="foto">
               <div className="grid grid-cols-5 gap-1.5">
                 <button type="button" onClick={() => fileRef.current?.click()} className="aspect-[3/4] rounded-lg border border-dashed border-crema/30 grid place-items-center text-crema/70 hover:border-crema/60 text-xs text-center p-1">
-                  <span className="flex flex-col items-center gap-1"><Icon name="mas" size={16} />subir</span>
+                  <span className="flex flex-col items-center gap-1"><Icon name="subir" size={16} />subir</span>
                 </button>
                 {[...usedPhotos, ...LIBRARY].map(src => (
                   <button key={src} type="button" onClick={() => edit({ photo: src, fx: { x: 0.5, y: 0.45, zoom: 1 } })} className={cx("aspect-[3/4] rounded-lg overflow-hidden border-2", d.photo === src ? "border-senal" : "border-transparent")}>
