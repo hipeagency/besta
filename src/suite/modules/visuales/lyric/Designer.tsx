@@ -29,7 +29,7 @@ export default function DesignerPage() {
         <div className="flex flex-col gap-3 items-center">
           <p className="text-2xl font-bold">Primero sincroniza la letra</p>
           <p className="text-crema/70 max-w-[420px]">El diseño necesita saber cuándo suena cada línea.</p>
-          <Link to={`/visuales/letra/${song.id}`} className="h-11 px-5 rounded-full bg-senal text-noche font-semibold grid place-items-center">sincronizar {song.title}</Link>
+          <Link to={`/media/letra/${song.id}`} className="h-11 px-5 rounded-full bg-senal text-noche font-semibold grid place-items-center">sincronizar {song.title}</Link>
         </div>
       </div>
     );
@@ -38,7 +38,7 @@ export default function DesignerPage() {
 }
 
 function Navigate404() {
-  return <div className="fixed inset-0 bg-noche text-crema grid place-items-center"><Link to="/visuales/letra" className="underline">Esta canción no existe. Volver.</Link></div>;
+  return <div className="fixed inset-0 bg-noche text-crema grid place-items-center"><Link to="/media/letra" className="underline">Esta canción no existe. Volver.</Link></div>;
 }
 
 type Tab = "letra" | "fondos" | "formato";
@@ -129,10 +129,10 @@ function Designer({ song }: { song: Song }) {
   return (
     <div className="h-dvh bg-noche text-crema flex flex-col">
       <header className="px-6 py-3 flex items-center gap-4 border-b border-crema/10">
-        <button type="button" onClick={() => nav("/visuales/letra")} className="font-mono text-xs text-crema/70 hover:text-crema inline-flex items-center gap-1.5"><Icon name="atras" size={14} />canciones</button>
+        <button type="button" onClick={() => nav("/media/letra")} className="font-mono text-xs text-crema/70 hover:text-crema inline-flex items-center gap-1.5"><Icon name="atras" size={14} />canciones</button>
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[11px] text-senal tracking-wider">
-            VIDEOLYRICS · <Link to={`/visuales/letra/${song.id}`} className="text-crema/60 hover:text-crema">1. SINCRONIZAR</Link> · 2. DISEÑAR
+            VIDEOLYRICS · <Link to={`/media/letra/${song.id}`} className="text-crema/60 hover:text-crema">1. SINCRONIZAR</Link> · 2. DISEÑAR
           </p>
           <h1 className="text-2xl font-extrabold tracking-[-.02em] leading-tight truncate">{song.title}</h1>
         </div>

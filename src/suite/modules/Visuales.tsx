@@ -1,81 +1,52 @@
-/* Visuales: el estudio del muro CRT y la portada flotante (ahora dentro
-   de la suite, en /visuales/estudio), el revelado de fotos
-   (/visuales/fotos), los videolyrics y, cuando haya backend, las
-   sesiones guardadas por bolo. */
+/* Media: todo lo visual de la banda en un sitio. Carteles para redes y
+   para imprimir, revelado de fotos, videolyrics para el directo y el
+   estudio del muro CRT. (La ruta es /media; el permiso sigue llamándose
+   «visuales» para no tocar los accesos ya dados.) */
 import { Link } from "react-router";
 import { Page } from "@/suite/Shell";
-import { useCollection } from "@/data/hooks";
-import { upcomingGigs } from "@/data/selectors";
-import { Card, CardTitle, Pill } from "@/components/ui";
-import { dateLabel, daysUntil } from "@/lib/format";
+import { Pill } from "@/components/ui";
+import { Icon, type IconName } from "@/components/ui/icons";
 import { useMedia } from "./composicion/audio";
-import { Icon } from "@/components/ui/icons";
+import { cx } from "@/lib/format";
+
+const TOOLS: { to: string; icon: IconName; kicker: string; title: string; desc: string; img: string; badge?: string; desk?: boolean }[] = [
+  { to: "/media/carteles", icon: "bloques", kicker: "CARTELES", title: "carteles", badge: "nuevo",
+    desc: "Bolo, gira, sold out o anuncio con la estética de la banda. Los datos del bolo se rellenan solos; PNG para cada red o para imprimir.",
+    img: "/img/directo/03.jpg" },
+  { to: "/media/fotos", icon: "camara", kicker: "FOTOS", title: "revelado de fotos",
+    desc: "Los RAW de las sesiones y las fotos del móvil con los estilos de la banda. Se revelan en tu ordenador.",
+    img: "/img/directo/09.jpg" },
+  { to: "/media/letra", icon: "nota", kicker: "DIRECTO", title: "videolyrics",
+    desc: "Vídeos con la letra para las pantallas, que duran lo mismo que la pista de Ableton.",
+    img: "/img/escenario-azul.jpg" },
+  { to: "/media/estudio", icon: "visuales", kicker: "ESTUDIO", title: "muro CRT", desk: true,
+    desc: "La pared de teles con lo que emite cada pantalla, o la portada flotante. Exporta en vídeo, PNG o GIF.",
+    img: "/img/escenario-atardecer.jpg" },
+];
 
 export default function Visuales() {
-  const { data: gigs } = useCollection("gigs");
   const desktop = useMedia("(min-width: 1024px)");
-  const next = upcomingGigs(gigs).slice(0, 6);
-
   return (
-    <Page title="visuales" kicker="MURO CRT">
-      <Link to="/visuales/estudio" className="group relative block rounded-[20px] overflow-hidden bg-marco p-2">
-        <div className="relative rounded-[14px] bg-noche aspect-[21/9] max-h-[360px] w-full grid place-items-center text-center p-6 vig">
-          <span className="scan absolute inset-0" />
-          <div className="relative flex flex-col items-center gap-3">
-            <p className="font-mono text-[11px] text-senal tracking-wider">ESTUDIO</p>
-            <p className="text-3xl font-extrabold tracking-[-.02em]">muro CRT · portada flotante</p>
-            <p className="text-sm text-crema/70 max-w-[440px]">
-              La pared de teles con lo que emite cada pantalla, o la portada con elementos a la deriva. Exporta en vídeo, PNG o GIF.
-              {!desktop && " Mejor desde el ordenador."}
-            </p>
-            <span className="inline-flex items-center gap-2 h-11 px-[18px] rounded-full bg-senal text-noche font-semibold text-[15px] group-hover:brightness-110">
-              abrir estudio <Icon name="flecha" size={14} />
-            </span>
-          </div>
-        </div>
-      </Link>
-
-      <Card>
-        <CardTitle action={<Pill tone="senal">nuevo</Pill>}>revelado de fotos</CardTitle>
-        <p className="text-sm text-crema/70 mb-3 max-w-[640px]">
-          Los RAW de las sesiones y las fotos del móvil, con los estilos de la banda: analógicos, limpios o en blanco y negro.
-          Se revelan en tu ordenador, no se sube ninguna foto; los estilos que guardes los ve toda la banda.
-        </p>
-        <Link to="/visuales/fotos" className="inline-flex items-center gap-2 h-11 px-[18px] rounded-full bg-crema text-noche font-semibold text-[15px] hover:brightness-95">
-          revelar fotos <Icon name="flecha" size={14} />
-        </Link>
-      </Card>
-
-      <Card>
-        <CardTitle action={<Pill tone="senal">nuevo</Pill>}>videolyrics</CardTitle>
-        <p className="text-sm text-crema/70 mb-3 max-w-[640px]">
-          Vídeos con la letra para las pantallas del directo, que duran exactamente lo mismo que la pista de Ableton.
-          Primer paso: sincronizar la letra de cada canción con su pista.
-        </p>
-        <Link to="/visuales/letra" className="inline-flex items-center gap-2 h-11 px-[18px] rounded-full bg-crema text-noche font-semibold text-[15px] hover:brightness-95">
-          sincronizar letras <Icon name="flecha" size={14} />
-        </Link>
-      </Card>
-
-      <Card>
-        <CardTitle action={<Pill>pronto</Pill>}>sesiones por bolo</CardTitle>
-        <p className="text-sm text-crema/70 mb-3">Guardar una sesión del muro para cada concierto llega con el backend. Mientras, exporta desde el estudio.</p>
-        <ul className="flex flex-col gap-1.5">
-          {next.map(g => {
-            const d = daysUntil(g.date);
-            return (
-              <li key={g.id}>
-                <Link to={`/bolos/${g.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 min-h-11 px-3 py-2 rounded-xl bg-noche hover:bg-crema/5">
-                  <span className="w-[104px] font-mono text-xs tracking-wider text-crema/75">{dateLabel(g.date)}</span>
-                  <span className="flex-1 min-w-0 truncate">{g.city} <span className="text-crema/60">· {g.venue}</span></span>
-                  <span className="font-mono text-[11px] text-crema/55">{d === 0 ? "hoy" : `en ${d} d`} · sin sesión</span>
-                </Link>
-              </li>
-            );
-          })}
-          {!next.length && <li className="text-sm text-crema/60">No hay bolos a la vista.</li>}
-        </ul>
-      </Card>
+    <Page title="media" kicker="LO VISUAL DE LA BANDA">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {TOOLS.map((t, i) => (
+          <Link key={t.to} to={t.to} className={cx("group relative overflow-hidden rounded-[22px] bg-tubo min-h-[230px] flex", i === 0 && "sm:col-span-2 min-h-[280px]")}>
+            <img src={t.img} alt="" className="absolute inset-0 size-full object-cover grayscale opacity-45 group-hover:opacity-60 group-hover:scale-[1.02] transition duration-500" />
+            <div className="absolute inset-0 bg-gradient-to-t from-noche via-noche/70 to-noche/10" />
+            <div className="relative mt-auto p-5 sm:p-6 flex flex-col gap-2 max-w-[620px]">
+              <span className="flex items-center gap-2">
+                <span className="size-9 rounded-xl bg-senal/20 text-senal grid place-items-center"><Icon name={t.icon} size={18} /></span>
+                <span className="font-mono text-[11px] tracking-[.18em] text-senal">{t.kicker}</span>
+                {t.badge && <Pill tone="senal">{t.badge}</Pill>}
+                {t.desk && !desktop && <Pill>mejor en ordenador</Pill>}
+              </span>
+              <span className={cx("font-extrabold tracking-[-.03em] leading-none text-crema", i === 0 ? "text-[38px] sm:text-[48px]" : "text-[28px]")}>{t.title}</span>
+              <span className="text-sm text-crema/75">{t.desc}</span>
+              <span className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-crema group-hover:text-senal-suave">abrir <Icon name="flecha" size={14} /></span>
+            </div>
+          </Link>
+        ))}
+      </div>
     </Page>
   );
 }

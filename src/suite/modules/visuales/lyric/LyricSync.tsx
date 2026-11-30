@@ -30,7 +30,7 @@ function PickSong({ songs }: { songs: Song[] }) {
   return (
     <div className="min-h-dvh bg-noche text-crema">
       <main className="max-w-[760px] mx-auto px-6 py-8 flex flex-col gap-5">
-        <Link to="/visuales" className="self-start font-mono text-xs text-crema/70 hover:text-crema inline-flex items-center gap-1.5"><Icon name="atras" size={14} />visuales</Link>
+        <Link to="/media" className="self-start font-mono text-xs text-crema/70 hover:text-crema inline-flex items-center gap-1.5"><Icon name="atras" size={14} />media</Link>
         <div>
           <p className="font-mono text-xs text-senal tracking-wider">VIDEOLYRICS · 1. SINCRONIZAR</p>
           <h1 className="text-[40px] font-extrabold tracking-[-.035em] leading-none mt-1">elige canción</h1>
@@ -39,7 +39,7 @@ function PickSong({ songs }: { songs: Song[] }) {
         <ul className="flex flex-col gap-2">
           {withLyrics.map(s => (
             <li key={s.id}>
-              <Link to={`/visuales/letra/${s.id}`} className="flex items-center gap-4 rounded-[18px] p-4 bg-tubo hover:bg-tubo-alto transition">
+              <Link to={`/media/letra/${s.id}`} className="flex items-center gap-4 rounded-[18px] p-4 bg-tubo hover:bg-tubo-alto transition">
                 <span className="flex-1 min-w-0">
                   <span className="block font-bold text-lg truncate">{s.title}</span>
                   <span className="block text-sm text-crema/60">{s.own ? "propia" : s.artist}</span>
@@ -48,7 +48,7 @@ function PickSong({ songs }: { songs: Song[] }) {
                 <Icon name="flecha" size={20} />
               </Link>
               {s.lyricSync && syncedCount(s.lyricSync) > 0 && (
-                <Link to={`/visuales/video/${s.id}`} className="ml-4 mt-1 inline-flex items-center gap-1.5 font-mono text-xs text-senal-suave hover:text-senal">
+                <Link to={`/media/video/${s.id}`} className="ml-4 mt-1 inline-flex items-center gap-1.5 font-mono text-xs text-senal-suave hover:text-senal">
                   diseñar el vídeo <Icon name="flecha" size={12} />
                 </Link>
               )}
@@ -265,10 +265,10 @@ function Studio({ song }: { song: Song }) {
       <style>{`@keyframes vl-temblor{0%,100%{transform:translate(0,0)}25%{transform:translate(-2px,1px)}50%{transform:translate(2px,-1px)}75%{transform:translate(-1px,-2px)}}`}</style>
       {/* cabecera */}
       <header className="px-6 py-3 flex items-center gap-4 border-b border-crema/10">
-        <button type="button" onClick={() => nav("/visuales/letra")} className="font-mono text-xs text-crema/70 hover:text-crema inline-flex items-center gap-1.5"><Icon name="atras" size={14} />canciones</button>
+        <button type="button" onClick={() => nav("/media/letra")} className="font-mono text-xs text-crema/70 hover:text-crema inline-flex items-center gap-1.5"><Icon name="atras" size={14} />canciones</button>
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[11px] text-senal tracking-wider">
-            VIDEOLYRICS · 1. SINCRONIZAR · {done ? <Link to={`/visuales/video/${song.id}`} className="text-crema/60 hover:text-crema">2. DISEÑAR →</Link> : <span className="text-crema/40">2. DISEÑAR</span>}
+            VIDEOLYRICS · 1. SINCRONIZAR · {done ? <Link to={`/media/video/${song.id}`} className="text-crema/60 hover:text-crema">2. DISEÑAR →</Link> : <span className="text-crema/40">2. DISEÑAR</span>}
           </p>
           <h1 className="text-2xl font-extrabold tracking-[-.02em] leading-tight truncate">{song.title}</h1>
         </div>
