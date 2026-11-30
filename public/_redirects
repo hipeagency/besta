@@ -4,11 +4,11 @@
 /propuesta.html            /                 301
 /propuesta-tv.html         /                 301
 /ensayos.html              /suite/ensayos    301
-/visuales.html             /suite/visuales   301
+/visuales.html             /suite/media      301
 /suite/ensayos.html        /suite/ensayos    301
 /suite/composicion.html    /suite/composicion 301
 /suite/rider.html          /suite/rider      301
-/suite/visuales.html       /suite/visuales   301
+/suite/visuales.html       /suite/media      301
 /suite/merch.html          /suite/merch      301
 /suite/finanzas.html       /suite/finanzas   301
 /suite/presupuestos.html   /suite/presupuestos 301
@@ -26,6 +26,8 @@
 /suite/rider/*  /suite/  200
 /suite/visuales    /suite/  200
 /suite/visuales/*  /suite/  200
+/suite/media    /suite/  200
+/suite/media/*  /suite/  200
 /suite/puerta    /suite/  200
 /suite/puerta/*  /suite/  200
 /suite/entradas    /suite/  200
@@ -40,3 +42,5 @@
 /suite/usuarios/*  /suite/  200
 /suite/mas    /suite/  200
 /suite/mas/*  /suite/  200
+/suite/ajustes    /suite/  200
+/suite/ajustes/*  /suite/  200
