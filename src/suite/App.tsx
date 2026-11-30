@@ -1,6 +1,6 @@
 /* Punto de entrada de la suite (SPA bajo /suite). */
 import { lazy, Suspense, type ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient, useLiveData } from "@/data/hooks";
 import { ToastProvider } from "@/components/ui";
@@ -26,6 +26,7 @@ const LyricSync = lazy(() => import("./modules/visuales/lyric/LyricSync"));
 const LyricDesigner = lazy(() => import("./modules/visuales/lyric/Designer"));
 const EstudioMuro = lazy(() => import("./modules/visuales/muro/Estudio"));
 const Fotos = lazy(() => import("./modules/visuales/fotos/Fotos"));
+const Carteles = lazy(() => import("./modules/visuales/carteles/Carteles"));
 const Presupuestos = lazy(() => import("./modules/Presupuestos"));
 const Merch = lazy(() => import("./modules/Merch"));
 const MerchPuesto = lazy(() => import("./modules/MerchPuesto"));
@@ -56,11 +57,13 @@ function Routed() {
       <Route path="puerta" element={g("puerta", <Puerta />)} />
       <Route path="puerta/:eventId" element={g("puerta", <Puerta />)} />
       <Route path="merch/puesto" element={g("merch", <MerchPuesto />)} />
-      <Route path="visuales/letra" element={g("visuales", <LyricSync />)} />
-      <Route path="visuales/letra/:songId" element={g("visuales", <LyricSync />)} />
-      <Route path="visuales/video/:songId" element={g("visuales", <LyricDesigner />)} />
-      <Route path="visuales/estudio" element={g("visuales", <EstudioMuro />)} />
-      <Route path="visuales/fotos" element={g("visuales", <Fotos />)} />
+      <Route path="media/letra" element={g("visuales", <LyricSync />)} />
+      <Route path="media/letra/:songId" element={g("visuales", <LyricSync />)} />
+      <Route path="media/video/:songId" element={g("visuales", <LyricDesigner />)} />
+      <Route path="media/estudio" element={g("visuales", <EstudioMuro />)} />
+      <Route path="media/fotos" element={g("visuales", <Fotos />)} />
+      <Route path="media/carteles" element={g("visuales", <Carteles />)} />
+      <Route path="visuales/*" element={<OldVisuales />} />
       <Route element={<Shell />}>
         <Route index element={<Inicio />} />
         <Route path="bolos" element={g("bolos", <Bolos />)} />
@@ -69,7 +72,7 @@ function Routed() {
         <Route path="entradas/:eventId" element={g("entradas", <EntradasEvento />)} />
         <Route path="composicion" element={g("composicion", <Composicion />)} />
         <Route path="rider" element={g("rider", <Rider />)} />
-        <Route path="visuales" element={g("visuales", <Visuales />)} />
+        <Route path="media" element={g("visuales", <Visuales />)} />
         <Route path="presupuestos" element={g("presupuestos", <Presupuestos />)} />
         <Route path="presupuestos/:id" element={g("presupuestos", <Presupuestos />)} />
         <Route path="merch" element={g("merch", <Merch />)} />
@@ -102,4 +105,10 @@ export default function App() {
       </Live>
     </QueryClientProvider>
   );
+}
+
+/* «visuales» pasó a llamarse «media»: los enlaces viejos siguen llevando al sitio. */
+function OldVisuales() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={pathname.replace(/^\/visuales/, "/media") + search} replace />;
 }

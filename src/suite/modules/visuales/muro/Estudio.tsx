@@ -24,7 +24,7 @@ export default function EstudioPage() {
           <p className="text-2xl font-bold tracking-[-.02em]">Mejor en ordenador</p>
           <p className="text-sm text-crema/70">El estudio necesita pantalla grande y ratón para elegir teles y mover elementos.</p>
           <Button variant="primary" onClick={() => setForce(true)}>abrir igualmente</Button>
-          <Button variant="quiet" onClick={() => nav("/visuales")}>volver</Button>
+          <Button variant="quiet" onClick={() => nav("/media")}>volver</Button>
         </div>
       </div>
     );
@@ -87,7 +87,7 @@ function Estudio() {
   return (
     <div className="h-dvh bg-noche text-crema flex flex-col">
       <header className="px-6 py-3 flex items-center gap-4 border-b border-crema/10">
-        <button type="button" onClick={() => nav("/visuales")} className="font-mono text-xs text-crema/70 hover:text-crema inline-flex items-center gap-1.5"><Icon name="atras" size={14} />visuales</button>
+        <button type="button" onClick={() => nav("/media")} className="font-mono text-xs text-crema/70 hover:text-crema inline-flex items-center gap-1.5"><Icon name="atras" size={14} />media</button>
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[11px] text-senal tracking-wider">ESTUDIO DE VISUALES</p>
           <h1 className="text-2xl font-extrabold tracking-[-.02em] leading-tight truncate">{scene ? "portada flotante" : "muro CRT"}</h1>
