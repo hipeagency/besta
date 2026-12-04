@@ -108,8 +108,8 @@ const jsonLd = {
 
   <main>
     <!-- HERO -->
-    <section id="inicio" class="mx-auto max-w-[1240px] px-4 sm:px-6 pt-6 sm:pt-8">
-      <div class="vig relative overflow-hidden rounded-[28px] sm:rounded-[40px] border-[10px] sm:border-[14px] border-marco min-h-[560px] sm:min-h-[620px] flex items-end">
+    <section id="inicio" class="vig relative overflow-hidden">
+      <div class="mx-auto max-w-[1240px] px-4 sm:px-6 pt-10 min-h-[600px] sm:min-h-[680px] flex items-end">
         <img src="/img/directo/11.jpg" alt="Los seis de besta abrazados de espaldas en el escenario, mirando al público" fetchpriority="high" class="absolute inset-0 size-full object-cover object-[center_60%] sm:object-[center_32%]" />
         <div class="absolute inset-0 bg-gradient-to-b from-transparent from-25% via-noche/70 via-60% to-noche"></div>
         <div class="absolute inset-0 bg-gradient-to-r from-noche/70 to-transparent to-60%"></div>
@@ -296,8 +296,9 @@ const jsonLd = {
     </section>}
 
     <!-- CONTRATAR -->
-    <section id="contratar" class="mx-auto max-w-[1240px] px-4 sm:px-6 pt-28 scroll-mt-16">
-      <div class="bg-senal text-noche rounded-[32px] sm:rounded-[40px] p-8 sm:p-16 flex flex-wrap items-end justify-between gap-8">
+    <section id="contratar" class="mt-28 py-8 overflow-x-clip scroll-mt-16">
+      <div class="-mx-[5vw] px-[5vw] bg-senal text-noche rotate-[1.2deg]">
+      <div class="mx-auto max-w-[1240px] px-4 sm:px-6 py-12 sm:py-20 flex flex-wrap items-end justify-between gap-8">
         <div class="max-w-[680px]">
           <h2 class="text-[clamp(44px,6vw,88px)] font-extrabold leading-[.88] tracking-[-.04em]">¿nos traes a tu ciudad?</h2>
         </div>
@@ -305,6 +306,7 @@ const jsonLd = {
           <button type="button" data-contact class="h-14 px-8 rounded-full bg-noche text-crema font-semibold text-[17px]">pedir presupuesto</button>
           <p class="text-center text-[15px] leading-snug">o escríbenos a<br /><a href={`mailto:${contactEmail}?subject=Contrataci%C3%B3n%20besta`} class="font-semibold underline underline-offset-4 decoration-2 break-all">{contactEmail}</a></p>
         </div>
+      </div>
       </div>
     </section>
   </main>
