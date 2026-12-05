@@ -17,6 +17,9 @@ import { SaveStatus, VerComo, useFallbackSongId } from "./parts";
 import { SongEditor, useDeleteFlow } from "./SongEditor";
 import { sx } from "./extra";
 import { MaterialView, hasMaterial } from "./Material";
+import { can } from "@/suite/nav";
+import { useMedia } from "../composicion/audio";
+import { sessionForSong } from "../estudio/open";
 
 export function SongRoute() {
   const { songId } = useParams();
@@ -70,6 +73,18 @@ function SongView({ song }: { song: Song }) {
   const open = song.comments.filter(c => !c.resolved);
   const myNote = song.instrumentNotes[viewer.id];
   const secNotes = sx(song).sectionNotes ?? {};
+
+  /* Estudio: la maqueta de la canción (la suya o la de la idea de la que salió). */
+  const toast = useToast();
+  const desktop = useMedia("(min-width: 1024px)");
+  const studio = desktop && can("estudio", me);
+  const { data: ideas } = useCollection("ideas");
+  const [opening, setOpening] = useState(false);
+  async function openStudio() {
+    setOpening(true);
+    try { const s = await sessionForSong(song, ideas, me.name); nav(`/estudio/${s.id}`); }
+    catch (e) { toast((e as Error).message, "error"); setOpening(false); }
+  }
 
   /* Diagramas: los acordes que suenan (con «mis acordes» si toca), ya transpuestos,
      sin pasar a Do Re Mi: la postura se busca por el nombre inglés. */
@@ -171,6 +186,7 @@ function SongView({ song }: { song: Song }) {
             {!concert && <>
               <Button variant="quiet" size="sm" className="!h-11" onClick={() => setEditing(true)}><Icon name="editar" size={16} />editar</Button>
               <Button variant="quiet" size="sm" className="!h-11" onClick={() => window.print()}><Icon name="descargar" size={16} />PDF</Button>
+              {studio && <Button variant="quiet" size="sm" className="!h-11" disabled={opening} onClick={() => void openStudio()} title="Abrir su maqueta en el estudio (o empezar una)"><Icon name="estudio" size={16} />{opening ? "abriendo…" : "estudio"}</Button>}
             </>}
           </span>
         </div>

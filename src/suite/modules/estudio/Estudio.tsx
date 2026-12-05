@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "@/data/api";
 import { useCollection } from "@/data/hooks";
-import type { StudioSession } from "@/data/types";
+import type { Idea, Song, StudioSession } from "@/data/types";
 import { Button, Empty, Input, Modal, Pill, Segmented, Select, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { cx, dateShort } from "@/lib/format";
@@ -13,7 +13,7 @@ import { useMe } from "@/suite/session";
 import { useMedia } from "../composicion/audio";
 import { cache } from "./assets";
 import { fmtClock, newSession, songEnd } from "./model";
-import { folderOf, readDrop, sessionForIdea, sessionFromFolder } from "./open";
+import { folderOf, linksOf, readDrop, sessionForIdea, sessionForSong, sessionFromFolder, songAudioOf } from "./open";
 
 export default function Estudio() {
   const { me } = useMe();
@@ -22,6 +22,7 @@ export default function Estudio() {
   const desktop = useMedia("(min-width: 1024px)");
   const { data: sessions, loading } = useCollection("studio");
   const { data: ideas } = useCollection("ideas");
+  const { data: songs } = useCollection("songs");
   const [hot, setHot] = useState(false);
   const [creating, setCreating] = useState(false);
   const folder = useRef<HTMLInputElement>(null);
@@ -67,14 +68,14 @@ export default function Estudio() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.map(s => {
-            const idea = ideas.find(i => i.id === s.ideaId);
+            const { idea, song } = linksOf(s, ideas, songs);
             const n = s.tracks.filter(t => t.kind === "audio").length;
             const len = songEnd(s);
             return (
               <article key={s.id} className="group relative rounded-[20px] bg-tubo p-5 flex flex-col gap-3 hover:bg-tubo-alto transition">
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[11px] text-crema/60 truncate">{idea ? `de «${idea.title}»` : "maqueta suelta"}</p>
+                    <p className="font-mono text-[11px] text-crema/60 truncate">{idea && song ? `idea «${idea.title}» · en ensayos` : idea ? `idea «${idea.title}»` : song ? `ensayos · «${song.title}»` : "maqueta suelta"}</p>
                     <Link to={`/estudio/${s.id}`} className="block text-[22px] font-extrabold tracking-[-.02em] leading-tight truncate after:absolute after:inset-0 after:rounded-[20px]">{s.title}</Link>
                   </div>
                   <button type="button" onClick={() => void remove(s)} aria-label={`Borrar ${s.title}`} title="Borrar"
@@ -94,7 +95,7 @@ export default function Estudio() {
         </div>
       )}
 
-      <NewSession open={creating} onClose={() => setCreating(false)} onCreated={id => nav(`/estudio/${id}`)} ideas={ideas} me={me.name} />
+      <NewSession open={creating} onClose={() => setCreating(false)} onCreated={id => nav(`/estudio/${id}`)} ideas={ideas} songs={songs} me={me.name} />
     </Page>
   );
 }
@@ -116,9 +117,12 @@ function MiniLanes({ s }: { s: StudioSession }) {
   );
 }
 
-function NewSession({ open, onClose, onCreated, ideas, me }: { open: boolean; onClose: () => void; onCreated: (id: string) => void; ideas: ReturnType<typeof useCollection<"ideas">>["data"]; me: string }) {
+function NewSession({ open, onClose, onCreated, ideas, songs, me }: { open: boolean; onClose: () => void; onCreated: (id: string) => void; ideas: Idea[]; songs: Song[]; me: string }) {
   const toast = useToast();
-  const [mode, setMode] = useState<"vacia" | "idea">(ideas.length ? "idea" : "vacia");
+  const [mode, setMode] = useState<"vacia" | "idea" | "cancion">(ideas.length ? "idea" : "vacia");
+  const [songId, setSongId] = useState("");
+  const song = songs.find(x => x.id === songId);
+  const songAudio = song ? songAudioOf(song) : undefined;
   const [title, setTitle] = useState("");
   const [bpm, setBpm] = useState("100");
   const [ideaId, setIdeaId] = useState("");
@@ -128,7 +132,10 @@ function NewSession({ open, onClose, onCreated, ideas, me }: { open: boolean; on
   async function create() {
     setBusy(true);
     try {
-      if (mode === "idea" && idea) {
+      if (mode === "cancion" && song) {
+        const s = await sessionForSong(song, ideas, me);
+        onCreated(s.id);
+      } else if (mode === "idea" && idea) {
         const last = [...idea.demos].sort((a, b) => b.version - a.version)[0];
         const s = await sessionForIdea(idea, me, last?.url);
         onCreated(s.id);
@@ -143,7 +150,7 @@ function NewSession({ open, onClose, onCreated, ideas, me }: { open: boolean; on
   return (
     <Modal open={open} onClose={onClose} title="nueva maqueta">
       <div className="flex flex-col gap-4">
-        <Segmented value={mode} onChange={setMode} options={[{ value: "idea", label: "desde una idea" }, { value: "vacia", label: "vacía" }]} />
+        <Segmented value={mode} onChange={setMode} options={[{ value: "idea", label: "desde una idea" }, { value: "cancion", label: "desde ensayos" }, { value: "vacia", label: "vacía" }]} />
         {mode === "idea" ? (
           <>
             <label className="flex flex-col gap-1.5 text-sm">idea de composición
@@ -154,13 +161,23 @@ function NewSession({ open, onClose, onCreated, ideas, me }: { open: boolean; on
             </label>
             {idea && <p className="text-sm text-crema/70">Sale con {idea.bpm ? `${idea.bpm} BPM` : "el tempo por poner"}{idea.key ? `, en ${idea.key}` : ""}, las secciones como marcas{idea.demos.length ? ` y la demo v${Math.max(...idea.demos.map(d => d.version))} en una pista para grabar encima` : ""}. Si ya tiene maqueta, se abre esa.</p>}
           </>
+        ) : mode === "cancion" ? (
+          <>
+            <label className="flex flex-col gap-1.5 text-sm">canción de ensayos
+              <Select value={songId} onChange={e => setSongId(e.target.value)}>
+                <option value="">elige…</option>
+                {[...songs].sort((a, b) => Number(b.own) - Number(a.own) || a.title.localeCompare(b.title)).map(x => <option key={x.id} value={x.id}>{x.title}{x.own ? "" : ` · ${x.artist}`}{x.bpm ? ` · ${x.bpm} BPM` : ""}</option>)}
+              </Select>
+            </label>
+            {song && <p className="text-sm text-crema/70">Sale con {song.bpm ? `${song.bpm} BPM` : "el tempo por poner"}{song.key ? `, en ${song.key}` : ""}, sus partes como marcas{songAudio ? ` y «${songAudio.name}» en una pista para grabar encima` : ""}. Al exportar, la mezcla queda en su material como «maqueta». Si ya tiene maqueta, se abre esa.</p>}
+          </>
         ) : (
           <div className="grid grid-cols-[1fr_110px] gap-3">
             <label className="flex flex-col gap-1.5 text-sm">título<Input value={title} onChange={e => setTitle(e.target.value)} placeholder="tema nuevo" /></label>
             <label className="flex flex-col gap-1.5 text-sm">tempo<Input type="number" min={30} max={300} value={bpm} onChange={e => setBpm(e.target.value)} className="font-mono" /></label>
           </div>
         )}
-        <Button variant="primary" disabled={busy || (mode === "idea" && !idea)} onClick={() => void create()} className="self-start">{busy ? "abriendo…" : "abrir en el estudio"}</Button>
+        <Button variant="primary" disabled={busy || (mode === "idea" && !idea) || (mode === "cancion" && !song)} onClick={() => void create()} className="self-start">{busy ? "abriendo…" : "abrir en el estudio"}</Button>
       </div>
     </Modal>
   );

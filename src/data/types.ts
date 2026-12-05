@@ -449,6 +449,7 @@ export interface StudioSession {
   id: ID;
   title: string;
   ideaId?: ID;             // la idea de composición de la que sale
+  songId?: ID;             // la canción de ensayos a la que va (si la idea ya pasó, sale de idea.songId)
   bpm: number;
   beats: number;           // pulsos por compás
   key?: string;

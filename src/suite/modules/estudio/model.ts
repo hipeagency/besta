@@ -270,9 +270,9 @@ export function newBus(name: string, family: StudioFamily): StudioTrack {
   return { id: uid("b"), name, kind: "bus", family, volume: 0, pan: 0, out: "master", fx: fxs, clips: [] };
 }
 
-export function newSession(p: { title: string; bpm?: number; key?: string; ideaId?: string; by: string }): StudioSession {
+export function newSession(p: { title: string; bpm?: number; key?: string; ideaId?: string; songId?: string; by: string }): StudioSession {
   return {
-    id: uid("m"), title: p.title, ideaId: p.ideaId, bpm: p.bpm ?? 100, beats: 4, key: p.key,
+    id: uid("m"), title: p.title, ideaId: p.ideaId, songId: p.songId, bpm: p.bpm ?? 100, beats: 4, key: p.key,
     tracks: [], master: { volume: 0, fx: masterChain() }, markers: [], assets: [],
     click: { on: true, countIn: true, volume: -8 }, createdBy: p.by, updatedBy: p.by, updatedAt: new Date().toISOString(),
   };

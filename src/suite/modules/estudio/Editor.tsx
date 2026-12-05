@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { useNavigate } from "react-router";
 import { api, DATA_MODE, uid } from "@/data/api";
 import { useCollection } from "@/data/hooks";
-import type { IdeaDemo, StudioSession } from "@/data/types";
+import type { Idea, IdeaDemo, Song, StudioSession } from "@/data/types";
 import { Button, Modal, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { cx } from "@/lib/format";
 import { useMe } from "@/suite/session";
 import { rememberDemoUrl } from "../composicion/audio";
+import { sx, updateSong } from "../ensayos/extra";
 import { Engine } from "./engine";
 import { Project } from "./project";
 import { Meters } from "./meters";
@@ -18,7 +19,7 @@ import { Mixer } from "./Mixer";
 import { Chain } from "./Chain";
 import { barLen, clamp, fmtBars, fmtClock, songEnd } from "./model";
 import { bufferChannels, encodeMp3, encodeWav, fmtSize } from "./assets";
-import { folderOf, pendingImports } from "./open";
+import { folderOf, linksOf, pendingImports, type Links } from "./open";
 import { meterPos } from "./controls";
 
 const LS = (k: string) => `besta:estudio:${k}`;
@@ -142,7 +143,7 @@ export function Editor({ initial }: { initial: StudioSession }) {
   return (
     <div className="h-dvh flex flex-col bg-noche text-crema overflow-hidden">
       <Transport p={p} e={e} doc={doc} snap={snap} setSnap={setSnap} compact={compact} setCompact={v => { setCompact(v); setLS("compacto", v ? "1" : ""); }}
-        onBack={() => { void p.flush(); nav("/estudio"); }} onExport={() => setExporting(true)} />
+        onBack={to => { void p.flush(); nav(to ?? "/estudio"); }} onExport={() => setExporting(true)} />
 
       {p.busy && (
         <div className="px-5 py-2 bg-senal/12 border-b border-senal/30 text-sm flex items-center gap-3" role="status">
@@ -195,7 +196,7 @@ export function Editor({ initial }: { initial: StudioSession }) {
 // ---------- transporte ----------
 function Transport({ p, e, doc, snap, setSnap, compact, setCompact, onBack, onExport }: {
   p: Project; e: Engine; doc: StudioSession; snap: Snap; setSnap: (s: Snap) => void; compact: boolean; setCompact: (v: boolean) => void;
-  onBack: () => void; onExport: () => void;
+  onBack: (to?: string) => void; onExport: () => void;
 }) {
   const bars = useRef<HTMLSpanElement>(null), clock = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -210,14 +211,25 @@ function Transport({ p, e, doc, snap, setSnap, compact, setCompact, onBack, onEx
     return () => cancelAnimationFrame(raf);
   }, [e, doc]);
   const { data: ideas } = useCollection("ideas");
-  const idea = ideas.find(i => i.id === doc.ideaId);
-  const [pop, setPop] = useState<"claqueta" | "entrada" | "atajos" | null>(null);
+  const { data: songs } = useCollection("songs");
+  const links = linksOf(doc, ideas, songs);
+  const [pop, setPop] = useState<"claqueta" | "entrada" | "atajos" | "vinculo" | null>(null);
   const saved = { guardado: "guardado", pendiente: "sin guardar", guardando: "guardando…", error: "no se guardó" }[p.save];
 
   return (
     <header className="shrink-0 h-[64px] flex items-center gap-3 px-4 border-b border-crema/10 bg-lateral">
-      <div className="flex flex-col min-w-0 w-[180px] 2xl:w-[240px] shrink-0">
-        <button type="button" onClick={onBack} className="self-start font-mono text-[11px] text-senal-suave hover:text-crema inline-flex items-center gap-1"><Icon name="atras" size={12} />estudio{idea ? ` · ${idea.title}` : ""}</button>
+      <div className="relative flex flex-col min-w-0 w-[180px] 2xl:w-[240px] shrink-0">
+        <span className="flex items-center gap-1 min-w-0 font-mono text-[11px]">
+          <button type="button" onClick={() => onBack()} className="shrink-0 text-senal-suave hover:text-crema inline-flex items-center gap-1"><Icon name="atras" size={12} />estudio</button>
+          <span className="text-crema/30">·</span>
+          <button type="button" onClick={() => setPop(pop === "vinculo" ? null : "vinculo")} aria-expanded={pop === "vinculo"}
+            title={[links.idea && `idea: ${links.idea.title}`, links.song && `ensayos: ${links.song.title}`].filter(Boolean).join(" · ") || "Vincular con una idea o una canción de ensayos"}
+            className={cx("min-w-0 truncate inline-flex items-center gap-1 hover:text-crema", links.idea || links.song ? "text-crema/70" : "text-crema/45")}>
+            <Icon name="enlace" size={11} className="shrink-0" />
+            <span className="truncate">{links.idea && links.song ? "idea + ensayos" : links.idea ? "idea" : links.song ? "ensayos" : "vincular"}</span>
+          </button>
+        </span>
+        {pop === "vinculo" && <LinkPop p={p} doc={doc} ideas={ideas} songs={songs} links={links} go={to => onBack(to)} close={() => setPop(null)} />}
         <input key={doc.id} defaultValue={doc.title} aria-label="Título de la maqueta"
           onKeyDown={ev => { if (ev.key === "Enter") ev.currentTarget.blur(); }}
           onBlur={ev => { const v = ev.target.value.trim(); if (v && v !== doc.title) p.edit(d => { d.title = v; }); else ev.target.value = doc.title; }}
@@ -292,7 +304,7 @@ function Transport({ p, e, doc, snap, setSnap, compact, setCompact, onBack, onEx
       </div>
       <span className={cx("font-mono text-[10.5px] w-[84px] text-right whitespace-nowrap", p.save === "error" ? "text-error" : "text-crema/50")} aria-live="polite">{saved}</span>
       <button type="button" onClick={onExport} className="h-10 px-4 rounded-[10px] bg-senal text-noche font-bold text-[14px] hover:brightness-110 whitespace-nowrap">
-        exportar{doc.ideaId ? " como demo" : ""}
+        exportar{links.idea ? " como demo" : links.song ? " a ensayos" : ""}
       </button>
     </header>
   );
@@ -305,6 +317,50 @@ function TBtn({ label, on, onClick, onContext, disabled, children }: { label: st
       className={cx("size-10 rounded-[10px] grid place-items-center border transition", on ? "border-senal/60 bg-senal/15 text-senal-suave" : "border-crema/12 text-crema/80 hover:text-crema hover:border-crema/30")}>
       {children}
     </button>
+  );
+}
+
+/* Con qué va la maqueta: una idea de composición, una canción de ensayos o
+   las dos. Exportar la deja en el sitio de cada una (demo vN / audio). */
+function LinkPop({ p, doc, ideas, songs, links, go, close }: {
+  p: Project; doc: StudioSession; ideas: Idea[]; songs: Song[]; links: Links; go: (to: string) => void; close: () => void;
+}) {
+  const viaIdea = !doc.songId && !!links.song;   // la canción le llega por la idea
+  const own = [...songs].filter(s => s.own).sort((a, b) => a.title.localeCompare(b.title));
+  const rest = [...songs].filter(s => !s.own).sort((a, b) => a.title.localeCompare(b.title));
+  const setIdea = (id: string) => p.edit(d => {
+    d.ideaId = id || undefined;
+    const i = ideas.find(x => x.id === id);
+    if (i?.songId && !d.songId) d.songId = i.songId;   // si la idea ya está en ensayos, la canción también
+  });
+  const setSong = (id: string) => p.edit(d => { d.songId = id || undefined; });
+  return (
+    <Pop close={close} className="left-0 w-[360px]">
+      <p className="font-mono text-[10px] tracking-[.2em] text-senal">VA CON</p>
+      <label className="flex flex-col gap-1.5 text-[13px]">idea de composición
+        <span className="flex gap-1.5">
+          <select value={doc.ideaId ?? ""} onChange={ev => setIdea(ev.target.value)} className="flex-1 min-w-0 h-9 px-2 rounded-lg bg-noche border border-crema/12 text-[13px]">
+            <option value="">ninguna</option>
+            {[...ideas].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")).map(i => <option key={i.id} value={i.id}>{i.title}</option>)}
+          </select>
+          {links.idea && <button type="button" onClick={() => go(`/composicion?idea=${links.idea!.id}`)} className="h-9 px-3 rounded-lg border border-crema/12 text-[12px] hover:border-crema/35 whitespace-nowrap">abrir</button>}
+        </span>
+      </label>
+      <label className="flex flex-col gap-1.5 text-[13px]">canción de ensayos
+        <span className="flex gap-1.5">
+          <select value={doc.songId ?? (viaIdea ? links.song!.id : "")} onChange={ev => setSong(ev.target.value)} className="flex-1 min-w-0 h-9 px-2 rounded-lg bg-noche border border-crema/12 text-[13px]">
+            <option value="">ninguna</option>
+            {own.length > 0 && <optgroup label="nuestras">{own.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</optgroup>}
+            {rest.length > 0 && <optgroup label="versiones">{rest.map(s => <option key={s.id} value={s.id}>{s.title}{s.artist ? ` · ${s.artist}` : ""}</option>)}</optgroup>}
+          </select>
+          {links.song && <button type="button" onClick={() => go(`/ensayos/${links.song!.id}`)} className="h-9 px-3 rounded-lg border border-crema/12 text-[12px] hover:border-crema/35 whitespace-nowrap">abrir</button>}
+        </span>
+        {viaIdea && <span className="text-[12px] text-crema/55">Viene de la idea, que ya pasó a ensayos.</span>}
+      </label>
+      <p className="text-[12px] text-crema/60 leading-snug">
+        Al exportar, la mezcla puede ir como nueva demo de la idea (con sus comentarios por minuto) y como audio «maqueta» de la canción en ensayos, para ensayarla.
+      </p>
+    </Pop>
   );
 }
 
@@ -400,13 +456,15 @@ type Fmt = "mp3" | "wav24" | "wav16";
 function ExportDialog({ p, e, doc, me, onClose }: { p: Project; e: Engine; doc: StudioSession; me: string; onClose: () => void }) {
   const toast = useToast();
   const { data: ideas } = useCollection("ideas");
-  const idea = ideas.find(i => i.id === doc.ideaId);
-  const [fmt, setFmt] = useState<Fmt>(idea ? "mp3" : "wav24");
+  const { data: songs } = useCollection("songs");
+  const { idea, song } = linksOf(doc, ideas, songs);
+  const [fmt, setFmt] = useState<Fmt>(idea || song ? "mp3" : "wav24");
   const [range, setRange] = useState<"todo" | "bucle">("todo");
   const [toIdea, setToIdea] = useState(!!idea);
-  const [download, setDownload] = useState(!idea);
+  const [toSong, setToSong] = useState(!!song);
+  const [download, setDownload] = useState(!idea && !song);
   const [progress, setProgress] = useState<number | null>(null);
-  const [result, setResult] = useState<{ peakDb: number; size: number; version?: number } | null>(null);
+  const [result, setResult] = useState<{ peakDb: number; size: number; version?: number; song?: string } | null>(null);
   const next = idea ? Math.max(0, ...idea.demos.map(d => d.version)) + 1 : 0;
   const end = songEnd(doc);
   const empty = end <= 0;
@@ -422,9 +480,17 @@ function ExportDialog({ p, e, doc, me, onClose }: { p: Project; e: Engine; doc: 
       const blob = fmt === "mp3" ? await encodeMp3(buf, 256, f => setProgress(0.7 + f * 0.25)) : encodeWav(bufferChannels(buf), buf.sampleRate, fmt === "wav24" ? 24 : 16);
       setProgress(0.96);
       const name = `${doc.title}${r ? " (bucle)" : ""} · maqueta.${fmt === "mp3" ? "mp3" : "wav"}`;
-      let version: number | undefined;
-      if (toIdea && idea) {
-        const url = await api.uploadFile("musica", new File([blob], name, { type: blob.type }));
+      let version: number | undefined, toSongTitle: string | undefined;
+      const wantIdea = toIdea && !!idea, wantSong = toSong && !!song && !r;
+      const url = wantIdea || wantSong ? await api.uploadFile("musica", new File([blob], name, { type: blob.type })) : "";
+      if (wantSong && song) {
+        // un solo audio «maqueta» por maqueta: se reemplaza en cada exportación
+        const audios = (sx(song).audios ?? []).filter(a => a.id !== `estudio-${doc.id}`);
+        const today = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+        await updateSong(song.id, { audios: [...audios, { id: `estudio-${doc.id}`, name: `maqueta del estudio · ${today}`, url }] });
+        toSongTitle = song.title;
+      }
+      if (wantIdea && idea) {
         const d: IdeaDemo = { id: uid("d"), version: next, by: me, date: new Date().toISOString().slice(0, 10) };
         if (DATA_MODE === "supabase") d.url = url; else rememberDemoUrl(d.id, url);
         await api.update("ideas", idea.id, { demos: [...idea.demos, d], updatedAt: new Date().toISOString() });
@@ -437,8 +503,9 @@ function ExportDialog({ p, e, doc, me, onClose }: { p: Project; e: Engine; doc: 
         setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
       }
       setProgress(1);
-      setResult({ peakDb: 20 * Math.log10(Math.max(peak, 1e-6)), size: blob.size, version });
-      if (version) toast(`Demo v${version} guardada en «${idea!.title}»${DATA_MODE === "supabase" ? "" : " (modo de prueba: solo en esta pestaña)"}`, "ok");
+      setResult({ peakDb: 20 * Math.log10(Math.max(peak, 1e-6)), size: blob.size, version, song: toSongTitle });
+      const where = [version ? `demo v${version} en «${idea!.title}»` : "", toSongTitle ? `maqueta en ensayos («${toSongTitle}»)` : ""].filter(Boolean).join(" y ");
+      if (where) toast(`Guardada como ${where}${DATA_MODE === "supabase" ? "" : " (modo de prueba: solo en esta pestaña)"}`, "ok");
     } catch (err) {
       setProgress(null);
       toast((err as Error).message, "error");
@@ -451,7 +518,7 @@ function ExportDialog({ p, e, doc, me, onClose }: { p: Project; e: Engine; doc: 
       {result ? (
         <div className="flex flex-col gap-4">
           <p className="text-[15px]">
-            Listo: {fmtSize(result.size)}{result.version ? <>, guardada como <b>demo v{result.version}</b> en «{idea?.title}»</> : ""}{download ? ", y descargada" : ""}.
+            Listo: {fmtSize(result.size)}{result.version ? <>, guardada como <b>demo v{result.version}</b> en «{idea?.title}»</> : ""}{result.song ? <>{result.version ? " y" : ","} como <b>maqueta</b> de «{result.song}» en ensayos</> : ""}{download ? ", y descargada" : ""}.
           </p>
           <p className={cx("text-sm", result.peakDb > -0.1 ? "text-error" : "text-crema/70")}>
             Pico más alto: {result.peakDb.toFixed(1).replace(".", ",")} dB.{result.peakDb > -0.1 ? " Satura: baja el máster o pon el limitador." : result.peakDb < -6 ? " Queda floja: sube el limitador del máster." : ""}
@@ -472,6 +539,8 @@ function ExportDialog({ p, e, doc, me, onClose }: { p: Project; e: Engine; doc: 
           </Group>
           <div className="flex flex-col gap-3">
             {idea && <Switch on={toIdea} onChange={setToIdea} label={`guardar como demo v${next} en «${idea.title}»`} hint="Aparece en composición, con sus comentarios por minuto." />}
+            {song && <Switch on={toSong && range === "todo"} onChange={setToSong} label={`poner como maqueta de «${song.title}» en ensayos`}
+              hint={range === "bucle" ? "Solo con la canción entera." : "Sale en su material para ensayarla; cada exportación reemplaza la anterior."} />}
             <Switch on={download} onChange={setDownload} label="descargar el archivo" />
           </div>
           {progress !== null && (
@@ -480,7 +549,7 @@ function ExportDialog({ p, e, doc, me, onClose }: { p: Project; e: Engine; doc: 
               <span className="font-mono text-[11px] text-crema/60">{progress < 0.7 ? "mezclando…" : progress < 0.96 ? "codificando…" : "guardando…"}</span>
             </div>
           )}
-          <Button variant="primary" disabled={busy || empty || (!toIdea && !download)} onClick={() => void run()} className="self-start">
+          <Button variant="primary" disabled={busy || empty || (!(toIdea && idea) && !(toSong && song && range === "todo") && !download)} onClick={() => void run()} className="self-start">
             {busy ? "exportando…" : "exportar"}
           </Button>
         </div>

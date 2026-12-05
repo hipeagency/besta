@@ -60,6 +60,7 @@ const paths = {
   inicio_cancion: "M5 4v12M16 4v12L8 10z",
   onda: "M2 10h2M6 6v8M9 3v14M12 7v6M15 5v10M18 9v2",
   dividir: "M10 2v16M4 6h3v8H4zM13 6h3v8h-3z",
+  enlace: "M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1",
 } as const;
 
 export type IconName = keyof typeof paths;
