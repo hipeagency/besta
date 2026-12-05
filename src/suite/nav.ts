@@ -26,7 +26,8 @@ export const NAV: NavItem[] = [
   { id: "inicio", name: "inicio", path: "/", icon: "inicio", group: "", desc: "lo urgente de un vistazo" },
   { id: "ensayos", name: "ensayos", path: "/ensayos", icon: "ensayos", group: "MÚSICA", desc: "repertorio, setlists y directo" },
   { id: "composicion", name: "composición", path: "/composicion", icon: "composicion", group: "MÚSICA", desc: "ideas, demos y letras" },
-  { id: "visuales", name: "media", path: "/media", icon: "visuales", group: "MÚSICA", desc: "carteles, fotos, videolyrics y estudio" },
+  { id: "estudio", name: "estudio", path: "/estudio", icon: "estudio", group: "MÚSICA", desc: "maquetas: grabar, mezclar y exportar", desktopOnly: true },
+  { id: "visuales", name: "media", path: "/media", icon: "visuales", group: "MÚSICA", desc: "carteles, fotos, videolyrics y muro CRT" },
   { id: "bolos", name: "bolos", path: "/bolos", icon: "bolos", group: "BOLOS", desc: "la ficha de cada concierto" },
   { id: "presupuestos", name: "presupuestos", path: "/presupuestos", icon: "presupuestos", group: "BOLOS", desc: "solicitudes y ofertas" },
   { id: "rider", name: "rider", path: "/rider", icon: "rider", group: "BOLOS", desc: "rider técnico y escenario" },
@@ -50,7 +51,7 @@ export const ROLES: { value: Role; name: string; desc: string }[] = [
 /* Lo que ve cada rol si no se le cambian los permisos a mano. */
 export const ROLE_SCOPES: Record<Role, string[]> = {
   admin: NAV.map(i => i.id),
-  musico: ["inicio", "ensayos", "composicion", "bolos", "rider"],
+  musico: ["inicio", "ensayos", "composicion", "estudio", "bolos", "rider"],
   staff: ["inicio", "entradas", "puerta", "merch"],
 };
 

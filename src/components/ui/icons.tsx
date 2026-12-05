@@ -55,6 +55,11 @@ const paths = {
   reiniciar: "M16 10a6 6 0 11-6-6h3M11 1l3 3-3 3",
   asterisco: "M10 3v14M4 6.5l12 7M16 6.5l-12 7",
   grabar: "M10 16a6 6 0 100-12 6 6 0 000 12zM10 11.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z",
+  estudio: "M5 3v14M10 3v14M15 3v14M3 12h4M8 6h4M13 14h4",
+  bucle: "M14 3l3 3-3 3M3 10V9a3 3 0 013-3h11M6 17l-3-3 3-3M17 10v1a3 3 0 01-3 3H3",
+  inicio_cancion: "M5 4v12M16 4v12L8 10z",
+  onda: "M2 10h2M6 6v8M9 3v14M12 7v6M15 5v10M18 9v2",
+  dividir: "M10 2v16M4 6h3v8H4zM13 6h3v8h-3z",
 } as const;
 
 export type IconName = keyof typeof paths;

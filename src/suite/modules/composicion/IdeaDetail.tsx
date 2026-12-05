@@ -1,7 +1,7 @@
 /* Una nota abierta: título, estado, letra y secciones a la izquierda;
    demos, comentarios con minuto y el salto a ensayos a la derecha. */
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useAction } from "@/data/hooks";
 import { api, uid, DATA_MODE } from "@/data/api";
 import type { Idea, IdeaDemo, IdeaStatus } from "@/data/types";
@@ -11,7 +11,9 @@ import { AutoTextarea } from "./AutoTextarea";
 import { Icon } from "@/components/ui/icons";
 import { cx, dateShort } from "@/lib/format";
 import { DemoPlayer, type PlayerHandle } from "./DemoPlayer";
-import { fmtTime, parseTime, rememberDemoUrl } from "./audio";
+import { demoUrl, fmtTime, parseTime, rememberDemoUrl, useMedia } from "./audio";
+import { sessionForIdea } from "../estudio/open";
+import { can } from "@/suite/nav";
 
 export const STATUS: { value: IdeaStatus; label: string; col: string }[] = [
   { value: "idea", label: "idea", col: "IDEA" },
@@ -61,6 +63,19 @@ export function IdeaDetail({ idea, onDeleted }: { idea: Idea; onDeleted: () => v
     if (!cur || Object.entries(p).every(([k, v]) => cur[k as keyof typeof cur] === v)) return;
     patch.run({ sections: idea.sections.map(s => (s.id === id ? { ...s, ...p } : s)) });
   };
+
+  // ---------- estudio ----------
+  const nav = useNavigate();
+  const desktop = useMedia("(min-width: 1024px)");
+  const [opening, setOpening] = useState(false);
+  async function openStudio() {
+    setOpening(true);
+    try {
+      const last = idea.demos.find(d => d.version === latest);
+      const s = await sessionForIdea(idea, me.name, demoUrl(last));
+      nav(`/estudio/${s.id}`);
+    } catch (e) { toast((e as Error).message, "error"); setOpening(false); }
+  }
 
   async function pass() {
     const song = await toSong.run(idea.id);
@@ -136,7 +151,14 @@ export function IdeaDetail({ idea, onDeleted }: { idea: Idea; onDeleted: () => v
             {demo && <DemoPlayer ref={player} demo={demo} comments={idea.comments} onTime={setNow} />}
             <input ref={file} type="file" accept="audio/*" className="sr-only" tabIndex={-1} aria-hidden="true"
               onChange={e => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
-            <Button size="sm" onClick={() => file.current?.click()} className="self-start"><Icon name="subir" size={14} />{demo ? "subir nueva versión" : "subir demo"}</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => file.current?.click()}><Icon name="subir" size={14} />{demo ? "subir nueva versión" : "subir demo"}</Button>
+              {desktop && can("estudio", me) && (
+                <Button size="sm" variant="primary" disabled={opening} onClick={() => void openStudio()} title="Grabar, mezclar y sacar la siguiente demo">
+                  <Icon name="estudio" size={14} />{opening ? "abriendo…" : "abrir en el estudio"}
+                </Button>
+              )}
+            </div>
           </section>
 
           <section className="flex flex-col gap-2" aria-label="Comentarios">

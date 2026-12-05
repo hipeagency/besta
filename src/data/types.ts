@@ -401,7 +401,7 @@ export interface Settlement { id: ID; fromId: ID; toId: ID; amountCents: number;
 
 /* Ajustes de la banda: un documento por tema (id «checklist»…). */
 export interface Task { key: string; name: string }
-export interface Settings { id: ID; tasks?: Task[]; gear?: RiderGear[]; designs?: unknown[] }  // designs: doc «carteles» (media → carteles)  // gear: doc «material», nuestra lista de material
+export interface Settings { id: ID; tasks?: Task[]; gear?: RiderGear[]; designs?: unknown[]; chains?: StudioPreset[] }  // designs: doc «carteles» (media → carteles)  // gear: doc «material», nuestra lista de material  // chains: doc «estudio», preajustes de la banda
 
 export interface AuditEntry { id: ID; who: string; action: string; at: ISODateTime }
 
@@ -409,6 +409,61 @@ export interface AuditEntry { id: ID; who: string; action: string; at: ISODateTi
    son los ajustes de color y tono del editor; la exposición y el
    encuadre son de cada foto y no van aquí. */
 export interface Look { id: ID; name: string; params: Record<string, unknown>; by?: string; createdAt: ISODateTime }
+
+// ---------- estudio (maquetas) ----------
+/* Una maqueta: pistas de audio, grupos y máster. Los tiempos van en
+   segundos (el audio no se estira si cambia el tempo); el volumen en dB.
+   El audio no va aquí: cada archivo es un StudioAsset y vive en el
+   almacenamiento («musica») y en la caché del navegador. */
+export type StudioFamily = "voz" | "coros" | "guitarra" | "bajo" | "bateria" | "perc" | "teclas" | "sinte" | "otros";
+export type StudioFxType = "eq" | "comp" | "tubo" | "puerta" | "deesser" | "doble" | "delay" | "reverb" | "filtro" | "limitador";
+export interface StudioFx { id: ID; type: StudioFxType; on: boolean; params: Record<string, number> }
+export interface StudioAsset { id: ID; name: string; duration: number; channels: number; sampleRate: number; url?: string; size?: number; recorded?: boolean; by?: string }
+export interface StudioClip {
+  id: ID;
+  asset: ID;
+  start: number;           // dónde empieza en la canción (s)
+  offset: number;          // desde qué punto del archivo (s)
+  length: number;          // cuánto suena (s)
+  gain: number;            // dB
+  fadeIn: number;          // s
+  fadeOut: number;         // s
+  reverse?: boolean;
+  name?: string;
+}
+export interface StudioTrack {
+  id: ID;
+  name: string;
+  kind: "audio" | "bus";
+  family: StudioFamily;
+  volume: number;          // dB
+  pan: number;             // -1 izquierda … 1 derecha
+  mute?: boolean;
+  solo?: boolean;
+  out: ID | "master";      // un grupo o el máster
+  fx: StudioFx[];
+  clips: StudioClip[];
+}
+export interface StudioMarker { id: ID; name: string; at: number }
+export interface StudioSession {
+  id: ID;
+  title: string;
+  ideaId?: ID;             // la idea de composición de la que sale
+  bpm: number;
+  beats: number;           // pulsos por compás
+  key?: string;
+  tracks: StudioTrack[];
+  master: { volume: number; fx: StudioFx[] };
+  markers: StudioMarker[];
+  loop?: { from: number; to: number; on: boolean };
+  assets: StudioAsset[];
+  click: { on: boolean; countIn: boolean; half?: boolean; volume: number };
+  createdBy: string;
+  updatedBy?: string;
+  updatedAt: ISODateTime;
+}
+/* Cadena de efectos guardada por la banda («voz besta»…). */
+export interface StudioPreset { id: ID; name: string; family?: StudioFamily; fx: Omit<StudioFx, "id">[]; by?: string }
 
 // ---------- avisos a la lista (newsletter) ----------
 export interface NewsInput { topic: Topic; subject: string; title: string; body: string; ctaLabel?: string; ctaUrl?: string; image?: string }

@@ -6,7 +6,7 @@
    ========================================================= */
 import type {
   Member, Gig, TicketEvent, Order, Ticket, Song, Setlist, Idea, Rider,
-  Quote, Lead, Product, MerchMove, MerchRequest, Subscriber, Expense, Income, Settlement, AuditEntry, Settings, Look,
+  Quote, Lead, Product, MerchMove, MerchRequest, Subscriber, Expense, Income, Settlement, AuditEntry, Settings, Look, StudioSession,
 } from "./types";
 import { RIDER_TEMPLATE } from "./riderTemplate";
 
@@ -33,6 +33,7 @@ export interface DB {
   categories: string[];
   settings: Settings[];
   looks: Look[];
+  studio: StudioSession[];
 }
 
 const members: Member[] = [
@@ -327,6 +328,7 @@ export function createSeed(): DB {
     categories: ["viajes", "local", "instrumentos", "material", "comida", "directo", "otros"],
     settings: [],  // sin documento, la checklist usa DEFAULT_TASKS
     looks: [],     // estilos de foto: los crea la banda desde el revelado
+    studio: [],    // maquetas del estudio: el audio vive en este navegador
   };
 }
 

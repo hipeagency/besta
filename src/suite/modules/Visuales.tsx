@@ -1,6 +1,6 @@
 /* Media: todo lo visual de la banda en un sitio. Carteles para redes y
    para imprimir, revelado de fotos, videolyrics para el directo y el
-   estudio del muro CRT. (La ruta es /media; el permiso sigue llamándose
+   muro CRT. (El estudio de audio, para maquetas, está en música → estudio.) (La ruta es /media; el permiso sigue llamándose
    «visuales» para no tocar los accesos ya dados.) */
 import { Link } from "react-router";
 import { Page } from "@/suite/Shell";
@@ -19,7 +19,7 @@ const TOOLS: { to: string; icon: IconName; kicker: string; title: string; desc: 
   { to: "/media/letra", icon: "nota", kicker: "DIRECTO", title: "videolyrics",
     desc: "Vídeos con la letra para las pantallas, que duran lo mismo que la pista de Ableton.",
     img: "/img/escenario-azul.jpg" },
-  { to: "/media/estudio", icon: "visuales", kicker: "ESTUDIO", title: "muro CRT", desk: true,
+  { to: "/media/muro", icon: "visuales", kicker: "MURO", title: "muro CRT", desk: true,
     desc: "La pared de teles con lo que emite cada pantalla, o la portada flotante. Exporta en vídeo, PNG o GIF.",
     img: "/img/escenario-atardecer.jpg" },
 ];

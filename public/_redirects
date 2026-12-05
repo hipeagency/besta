@@ -24,6 +24,8 @@
 /suite/bolos/*  /suite/  200
 /suite/rider    /suite/  200
 /suite/rider/*  /suite/  200
+/suite/estudio    /suite/  200
+/suite/estudio/*  /suite/  200
 /suite/visuales    /suite/  200
 /suite/visuales/*  /suite/  200
 /suite/media    /suite/  200
