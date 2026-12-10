@@ -3,4 +3,3 @@ Disallow: /suite/
 Disallow: /ensayos.html
 Disallow: /visuales.html
 Disallow: /setlist.json
-Disallow: /coro/
