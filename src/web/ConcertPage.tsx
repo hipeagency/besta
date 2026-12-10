@@ -41,13 +41,13 @@ export default function ConcertPage() {
   const { gig: g, event: e } = data as Extract<PublicEvent, { gig: unknown }>;
   const image = g.poster || e.image || "/img/escenario-azul.jpg";
   const ev: IslandEvent = {
-    id: e.id, name: e.name, city: g.city, venue: g.venue, date: g.date, time: g.time,
+    id: e.id, name: e.name, city: g.city, venue: g.venue, address: g.address, date: g.date, time: g.time,
     priceCents: e.priceCents, maxPerOrder: e.maxPerOrder, image, types: e.types, notice: e.notice, docs: e.docs,
   };
   const soldOut = !!g.soldOut || e.stock === "agotado";
   // Se compra si la venta está abierta y algún tipo online ya está en fecha.
   const buyable = data.state === "venta" && !soldOut && (e.types ?? []).some(t => onlineOpen(t));
-  const when = [g.date ? dateLabel(g.date) : "fecha por confirmar", g.time].filter(Boolean).join(" · ");
+  const when = [g.date ? `${dateLabel(g.date)} ${g.date.slice(0, 4)}` : "fecha por confirmar", g.time].filter(Boolean).join(" · ");
 
   return (
     <ToastProvider>
@@ -56,6 +56,10 @@ export default function ConcertPage() {
         <p className="font-mono text-senal tracking-wider text-sm">{when}</p>
         <h1 className="text-4xl font-extrabold tracking-[-.02em] leading-none">besta en {g.city}</h1>
         <p className="text-crema/80">{[g.event, g.venue].filter(Boolean).join(" · ")}</p>
+        {(g.venue || g.address) && (
+          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([g.venue, g.address, g.city].filter(Boolean).join(", "))}`}
+            target="_blank" rel="noopener" className="text-sm text-crema/80 underline underline-offset-2">📍 {g.address || `${g.venue}, ${g.city}`}</a>
+        )}
         {soldOut ? (
           <p className="rounded-2xl bg-crema text-noche p-4 font-semibold">Agotado.</p>
         ) : buyable ? (

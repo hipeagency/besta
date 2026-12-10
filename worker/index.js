@@ -89,5 +89,5 @@ async function describe(id, env) {
 
 function fecha(iso) {
   const d = new Date(`${iso}T12:00:00Z`);
-  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} ${MESES[d.getUTCMonth()]}`;
+  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} ${MESES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }

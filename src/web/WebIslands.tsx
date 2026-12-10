@@ -18,7 +18,7 @@ import { Icon } from "@/components/ui/icons";
 export interface IslandEvent {
   id: string; name: string; city: string; venue: string; date: string; time: string;
   priceCents: number; maxPerOrder: number; image: string;
-  types?: TicketType[]; notice?: string; docs?: EventDoc[];
+  types?: TicketType[]; notice?: string; docs?: EventDoc[]; address?: string;
 }
 
 export default function WebIslands({ events }: { events: IslandEvent[] }) {
@@ -168,16 +168,22 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
           <img src={ev.image} alt="" aria-hidden="true" className="absolute inset-0 size-full object-cover blur-2xl scale-110 opacity-60" />
           <img src={ev.image} alt={`Cartel de besta en ${ev.city}`} className="relative size-full object-contain" />
           <div className="scan absolute inset-0" />
-          <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()}`} />
+          <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()} ${ev.date.slice(0, 4)}`} />
           <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute top-3.5 right-3.5 size-11 rounded-full bg-noche text-xl">×</button>
         </div>
 
         {step === "form" ? (
           <form onSubmit={pay} className="w-full max-w-[640px] mx-auto px-6 sm:px-7 pt-6 pb-10 flex flex-col gap-5">
             <div>
-              <p className="font-mono text-[13px] tracking-wider text-senal mb-1.5">{dateLabel(ev.date)} · {ev.time}</p>
+              <p className="font-mono text-[13px] tracking-wider text-senal mb-1.5">{dateLabel(ev.date)} {ev.date.slice(0, 4)} · {ev.time}</p>
               <h2 className="text-[32px] sm:text-[34px] font-bold tracking-[-.02em] leading-none">besta en {ev.city}</h2>
               <p className="mt-1.5 text-crema/70">{ev.venue}</p>
+              {(ev.venue || ev.address) && (
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([ev.venue, ev.address, ev.city].filter(Boolean).join(", "))}`}
+                  target="_blank" rel="noopener" className="mt-1 inline-flex gap-1.5 text-sm text-crema/80 underline underline-offset-2">
+                  📍 {ev.address || `${ev.venue}, ${ev.city}`}
+                </a>
+              )}
             </div>
 
             {soldOut ? (
