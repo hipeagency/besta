@@ -42,7 +42,7 @@ const merchProducts = empty ? [] : db.products.filter(p => p.published && !p.arc
 
 const islandEvents = db.events.map(e => {
   const g = db.gigs.find(x => x.id === e.gigId)!;
-  return { id: e.id, name: e.name, city: g.city, venue: g.venue, date: g.date, time: g.time, priceCents: e.priceCents, maxPerOrder: e.maxPerOrder, image: e.image ?? "/img/escenario-azul.jpg", types: e.types, notice: e.notice, docs: e.docs };
+  return { id: e.id, name: e.name, city: g.city, venue: g.venue, date: g.date, time: g.time, priceCents: e.priceCents, maxPerOrder: e.maxPerOrder, image: g.poster || e.image || "/img/escenario-azul.jpg", types: e.types, notice: e.notice, docs: e.docs };
 });
 
 /* Lo que aún no se sabe sale «por confirmar». Solo el mes (dateTbc, o en

@@ -157,19 +157,22 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end">
+    <div className="fixed inset-0 z-50 flex items-end">
       <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 bg-black/60 anim-fade" />
       <aside role="dialog" aria-modal="true" aria-label={`Comprar entradas para ${ev.name}`}
-        className="relative w-full sm:w-[460px] max-h-[94dvh] sm:max-h-none sm:h-dvh overflow-y-auto bg-tubo rounded-t-3xl sm:rounded-none sm:border-l sm:border-crema/12 anim-sheet sm:anim-drawer flex flex-col">
-        <div className="vig relative h-[150px] sm:h-[200px] shrink-0 overflow-hidden">
-          <img src={ev.image} alt="" className="size-full object-cover" />
+        className="relative w-full h-[94dvh] overflow-y-auto bg-tubo rounded-t-3xl border-t border-crema/12 anim-sheet flex flex-col">
+        {/* Desde abajo y a todo el ancho; el contenido, centrado y legible. */}
+        <div className="vig relative h-[180px] sm:h-[300px] shrink-0 overflow-hidden">
+          {/* El cartel entero (suele ser vertical) sobre él mismo difuminado. */}
+          <img src={ev.image} alt="" aria-hidden="true" className="absolute inset-0 size-full object-cover blur-2xl scale-110 opacity-60" />
+          <img src={ev.image} alt={`Cartel de besta en ${ev.city}`} className="relative size-full object-contain" />
           <div className="scan absolute inset-0" />
           <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()}`} />
           <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute top-3.5 right-3.5 size-11 rounded-full bg-noche text-xl">×</button>
         </div>
 
         {step === "form" ? (
-          <form onSubmit={pay} className="px-6 sm:px-7 pt-6 pb-8 flex flex-col gap-5">
+          <form onSubmit={pay} className="w-full max-w-[640px] mx-auto px-6 sm:px-7 pt-6 pb-10 flex flex-col gap-5">
             <div>
               <p className="font-mono text-[13px] tracking-wider text-senal mb-1.5">{dateLabel(ev.date)} · {ev.time}</p>
               <h2 className="text-[32px] sm:text-[34px] font-bold tracking-[-.02em] leading-none">besta en {ev.city}</h2>
@@ -238,7 +241,7 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
             </p>
           </form>
         ) : (
-          <div className="px-7 py-12 flex flex-col gap-4 items-center text-center">
+          <div className="w-full max-w-[640px] mx-auto px-7 py-12 flex flex-col gap-4 items-center text-center">
             <div className="size-[72px] rounded-full bg-senal/15 text-senal grid place-items-center"><Icon name="flecha" size={32} /></div>
             <h2 className="text-[28px] font-bold">{amount ? "te llevamos al pago seguro" : "apuntando tus entradas"}</h2>
             <p className="text-crema/75 leading-relaxed">{amount
