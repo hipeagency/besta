@@ -1,5 +1,5 @@
 /* Newsletter: la lista de la web entera en un sitio. Cuánta gente hay y
-   qué pidió, escribir un aviso (concierto, merch, canción o libre), lo ya
+   qué pidió, escribir un aviso (concierto, gira o varias fechas, merch, canción o libre), lo ya
    enviado con aperturas y clics, y quién está apuntado: buscar,
    apuntar a mano, quitar intereses, dar de baja y exportar. Solo admin. */
 import { useMemo, useState } from "react";
@@ -12,7 +12,7 @@ import { upcomingGigs } from "@/data/selectors";
 import type { NewsCampaign, NewsContact, NewsInput, Topic } from "@/data/types";
 import { Button, Card, CardTitle, Empty, Field, Input, Pill, Segmented, Select, Sheet, Stat, Table, Toggle, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
-import { NotifyList, TOPIC_LABEL, blankDraft, gigDraft, productDraft, songDraft, useNewsStats } from "@/suite/NotifyList";
+import { NotifyList, TOPIC_LABEL, blankDraft, gigDraft, productDraft, songDraft, tourDraft, useNewsStats } from "@/suite/NotifyList";
 import { ago, cx, dateShort, gigTitle, plural } from "@/lib/format";
 
 type View = "avisos" | "suscriptores";
@@ -67,7 +67,7 @@ export default function Newsletter() {
 }
 
 /* Por dónde empezar un aviso: cada tipo trae un texto ya propuesto. */
-type Kind = "concierto" | "merch" | "cancion" | "libre";
+type Kind = "concierto" | "gira" | "merch" | "cancion" | "libre";
 function Composer({ onWrite }: { onWrite: (d: NewsInput) => void }) {
   const { data: gigs } = useCollection("gigs");
   const { data: events } = useCollection("events");
@@ -77,14 +77,19 @@ function Composer({ onWrite }: { onWrite: (d: NewsInput) => void }) {
   const [gigId, setGigId] = useState("");
   const [productId, setProductId] = useState("");
   const [topic, setTopic] = useState<Topic>("fechas");
+  // Bolos que NO van en el aviso de gira: por defecto van todos los próximos.
+  const [skip, setSkip] = useState<Set<string>>(new Set());
 
   const nextGigs = upcomingGigs(gigs).filter(g => g.published);
   const shop = products.filter(p => p.published && !p.archived);
   const gig = nextGigs.find(g => g.id === gigId) ?? nextGigs[0];
   const product = shop.find(p => p.id === productId) ?? shop[0];
+  const tour = nextGigs.filter(g => !skip.has(g.id));
+  const toggle = (id: string) => setSkip(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const draft: NewsInput | null =
     kind === "concierto" ? (gig ? gigDraft(gig, events.find(e => e.gigId === gig.id)) : null)
+    : kind === "gira" ? (tour.length ? tourDraft(tour, events) : null)
     : kind === "merch" ? (product ? productDraft(product) : null)
     : kind === "cancion" ? songDraft()
     : blankDraft(topic);
@@ -95,6 +100,7 @@ function Composer({ onWrite }: { onWrite: (d: NewsInput) => void }) {
       <CardTitle>nuevo aviso</CardTitle>
       <Segmented size="sm" value={kind} onChange={setKind} className="self-start" options={[
         { value: "concierto", label: "concierto" },
+        { value: "gira", label: "gira / varias fechas" },
         { value: "merch", label: "merch" },
         { value: "cancion", label: "canción nueva" },
         { value: "libre", label: "libre" },
@@ -104,6 +110,27 @@ function Composer({ onWrite }: { onWrite: (d: NewsInput) => void }) {
         ? <Field label="qué bolo">{id => <Select id={id} value={gig?.id} onChange={e => setGigId(e.target.value)}>
             {nextGigs.map(g => <option key={g.id} value={g.id}>{g.date ? dateShort(g.date) : "sin fecha"} · {gigTitle(g)}</option>)}
           </Select>}</Field>
+        : <p className="text-sm text-crema/70">No hay bolos próximos publicados en la web. Publica uno en bolos y vuelve.</p>)}
+      {kind === "gira" && (nextGigs.length
+        ? <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[13px] text-crema/75">qué bolos van ({tour.length} de {nextGigs.length})</span>
+              <button type="button" className="text-xs underline text-crema/70 hover:text-crema" onClick={() => setSkip(new Set())}>todos</button>
+              <button type="button" className="text-xs underline text-crema/70 hover:text-crema" onClick={() => setSkip(new Set(nextGigs.map(g => g.id)))}>ninguno</button>
+            </div>
+            <div className="flex flex-col gap-1 max-h-72 overflow-y-auto rounded-xl bg-noche/40 p-2">
+              {nextGigs.map(g => (
+                <label key={g.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-tubo-alto cursor-pointer text-sm">
+                  <input type="checkbox" checked={!skip.has(g.id)} onChange={() => toggle(g.id)} className="size-4 accent-senal" />
+                  <span className="font-mono text-xs text-crema/70 w-16 shrink-0">{g.date ? dateShort(g.date) : "sin fecha"}</span>
+                  <span className="flex-1">{gigTitle(g)}{g.venue && g.venue !== gigTitle(g) ? <span className="text-crema/60"> · {g.venue}</span> : null}</span>
+                  {g.teaser && <Pill>en secreto</Pill>}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-crema/55">Se escribe una línea por bolo. De los bolos en secreto solo sale lo ya desvelado.</p>
+            {!tour.length && <p className="text-sm text-crema/70">Marca al menos un bolo.</p>}
+          </div>
         : <p className="text-sm text-crema/70">No hay bolos próximos publicados en la web. Publica uno en bolos y vuelve.</p>)}
       {kind === "merch" && (shop.length
         ? <Field label="qué producto">{id => <Select id={id} value={product?.id} onChange={e => setProductId(e.target.value)}>

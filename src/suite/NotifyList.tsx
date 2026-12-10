@@ -39,7 +39,41 @@ export function gigDraft(g: Gig, ev?: TicketEvent): NewsInput {
   };
 }
 
-export const productDraft = (p: Pick<Product, "name" | "priceCents">): NewsInput => ({
+/* Una línea por bolo para el aviso de gira, con solo lo que ya se puede
+   contar: en los bolos en secreto, lo no desvelado sale «por desvelar». */
+export function tourLine(g: Gig): string {
+  const t = g.teaser;
+  const date = !g.date ? "fecha por confirmar"
+    : t && t.date !== "exacta" ? monthLong(g.date)
+    : g.dateTbc ? `${monthLong(g.date)} (día por confirmar)`
+    : dateLong(g.date);
+  const place = [!t || t.city ? g.city : "", !t || t.event ? g.event : "", !t || t.venue ? g.venue : ""].filter(Boolean);
+  const extra = [g.acoustic ? "en acústico" : "", g.guest ? `con ${g.guest}` : "", g.soldOut ? "agotado" : ""].filter(Boolean);
+  return [date, place.length ? place.join(", ") : "por desvelar", ...extra].join(" · ");
+}
+
+/* Aviso de gira o de varias fechas a la vez: la lista se escribe sola
+   y el resto (asunto, titular, texto de arriba) es para personalizar. */
+export function tourDraft(gigs: Gig[], events: TicketEvent[]): NewsInput {
+  const sorted = [...gigs].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+  const selling = sorted.some(g => !g.teaser && !g.soldOut && (g.externalUrl || (g.ticketing === "propia" && events.some(e => e.gigId === g.id))));
+  const n = sorted.length;
+  return {
+    topic: "fechas",
+    subject: n === 1 ? `besta en ${gigTitle(sorted[0])}` : `besta de gira: ${n} fechas`,
+    title: n === 1 ? "concierto nuevo" : "nos vamos de gira",
+    body: [
+      n === 1 ? "Tenemos concierto nuevo:" : `Tenemos ${n} fechas nuevas:`,
+      sorted.map(tourLine).join("\n"),
+      selling ? "Las entradas ya están a la venta: todas las fechas y entradas en la web." : "Todas las fechas en la web. Te avisaremos cuando salgan las entradas.",
+    ].join("\n\n"),
+    ctaLabel: selling ? "ver fechas y entradas" : "ver fechas",
+    ctaUrl: "https://besta.es/#directo",
+    image: "/img/escenario-azul.jpg",
+  };
+}
+
+export const productDraft =(p: Pick<Product, "name" | "priceCents">): NewsInput => ({
   topic: "merch", subject: `merch nuevo de besta: ${p.name}`, title: p.name.toLowerCase(),
   body: `Ya tenemos ${p.name} por ${eur(p.priceCents)}.\n\nPídelo en la web y lo recoges en el próximo concierto, o te lo mandamos.`,
   ctaLabel: "lo quiero", ctaUrl: "https://besta.es/#merch",
