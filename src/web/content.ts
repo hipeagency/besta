@@ -30,7 +30,7 @@ export const bio = "Seis amigos de Barcelona, la mayoría de Castelldefels. Nos 
 /* Píxeles de analítica y anuncios. Vacíos = no hay banner de cookies
    y no se carga nada. Al rellenarlos aparece el banner solo. */
 export const trackers = {
-  googleAnalyticsId: "",   // G-XXXXXXX
+  googleAnalyticsId: "G-36XKPTSW03",
   metaPixelId: "",         // id del píxel de Meta (Instagram/Facebook Ads)
 };
 
