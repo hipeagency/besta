@@ -141,8 +141,8 @@ function TypeSheet({ t, isNew, sold, names, busy, onClose, onSave, onDelete }: {
         <Field label="nota en la web (opcional)">{id => <Input id={id} value={f.note} onChange={e => set("note", e.target.value)} placeholder="hasta el 1 de diciembre · incluye consumición" />}</Field>
         <Field label="aviso para quien la compra (opcional)" hint="Sale en la web al comprar y en el email de las entradas.">{id =>
           <Textarea id={id} rows={2} value={f.notice} onChange={e => set("notice", e.target.value)} placeholder="Menores de 16: con un adulto y la autorización firmada (descárgala abajo)." />}</Field>
-        <Toggle checked={f.needsAdult} onChange={v => set("needsAdult", v)} label="solo junto a una entrada de adulto (menores que tienen que ir acompañados)" />
-        <p className="-mt-2 text-xs text-crema/55">Marcado: no se puede comprar sola, el pedido tiene que llevar otra entrada que no sea de este tipo. Sin marcar: se compra sola (si la sala solo pide la autorización).</p>
+        <Toggle checked={f.needsAdult} onChange={v => set("needsAdult", v)} label="es de menores · solo se vende junto a una entrada de adulto" />
+        <p className="-mt-2 text-xs text-crema/55">Márcalo si la sala obliga a que los menores vayan acompañados: no se puede comprar sola, el pedido tiene que llevar otra entrada de adulto. Si la sala solo pide la autorización, déjalo sin marcar y pon el aviso y el documento. En la puerta, al escanearla, sale el nombre del tipo («entrada menores»).</p>
 
         <Toggle checked={f.active} onChange={v => set("active", v)} label={f.active ? "a la venta" : "pausada (no se vende; lo vendido vale)"} />
 
