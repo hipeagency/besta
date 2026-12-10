@@ -42,15 +42,22 @@ export default function WebIslands({ events }: { events: IslandEvent[] }) {
     };
     document.addEventListener("click", onClick);
     setNlSlot(document.querySelector("[data-newsletter]"));
-    // Vuelta del email de doble confirmación de Brevo (?suscrito=1).
     const url = new URL(location.href);
+    // Enlace directo a la compra de un concierto: besta.es/?entradas=<id del evento>.
+    // El id no cambia aunque se editen precios o tipos: se puede dar a la sala antes.
+    const want = url.searchParams.get("entradas");
+    if (want) {
+      if (events.some(e => e.id === want)) setEventId(want);
+      else document.getElementById("directo")?.scrollIntoView();
+    }
+    // Vuelta del email de doble confirmación de Brevo (?suscrito=1).
     if (url.searchParams.has("suscrito")) {
       setConfirmed(true);
       url.searchParams.delete("suscrito");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
     return () => document.removeEventListener("click", onClick);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ev = events.find(e => e.id === eventId) ?? null;
 
@@ -122,6 +129,8 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
     e.preventDefault();
     setError("");
     if (!total) { setError("Elige al menos una entrada."); return; }
+    const kid = types.find(t => t.needsAdult && (qty[t.id] ?? 0) > 0);
+    if (kid && !types.some(t => !t.needsAdult && (qty[t.id] ?? 0) > 0)) { setError(`La entrada «${kid.name}» solo se puede comprar junto a una entrada de adulto.`); return; }
     try {
       setStep("paying");
       const items = Object.entries(qty).filter(([, n]) => n > 0).map(([typeId, n]) => ({ typeId, qty: n }));
@@ -177,6 +186,7 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
                       </div>
                       {t.note && <div className="text-[13px] text-crema/60 mt-0.5">{t.note}</div>}
                       {t.notice && <div className="text-[13px] text-senal mt-0.5 whitespace-pre-line">{t.notice}</div>}
+                      {t.needsAdult && <div className="text-[13px] text-crema/60 mt-0.5">Solo junto a una entrada de adulto.</div>}
                     </div>
                     {!off && <Stepper value={Math.min(qty[t.id] ?? 0, maxFor(t))} onChange={n => setQty(q => ({ ...q, [t.id]: n }))} min={0} max={maxFor(t)} />}
                   </li>

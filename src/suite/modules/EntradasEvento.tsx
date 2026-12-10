@@ -532,6 +532,7 @@ function Invites({ ev, tickets }: { ev: TicketEvent; tickets: Ticket[] }) {
 function Settings({ ev, minCapacity }: { ev: TicketEvent; minCapacity: number }) {
   const toast = useToast();
   const save = useAction((p: Partial<TicketEvent>) => api.update("events", ev.id, p));
+  const buyLink = `https://besta.es/?entradas=${encodeURIComponent(ev.id)}`;
   const init = () => ({
     name: ev.name, bizum: ev.bizumPhone ?? "", capacity: String(ev.capacity),
     maxPerOrder: ev.maxPerOrder, salesEnd: toLocalInput(ev.salesEnd), description: ev.description, image: ev.image ?? "",
@@ -559,6 +560,11 @@ function Settings({ ev, minCapacity }: { ev: TicketEvent; minCapacity: number })
   return (
     <Card>
       <CardTitle>evento</CardTitle>
+      <div className="mb-4 flex gap-2 items-center rounded-xl bg-noche p-3">
+        <span className="flex-1 min-w-0 truncate font-mono text-[13px]">{buyLink}</span>
+        <Button type="button" size="sm" onClick={() => navigator.clipboard.writeText(buyLink).then(() => toast("Enlace copiado", "ok"), () => toast("No se ha podido copiar", "error"))}>copiar enlace de compra</Button>
+      </div>
+      <p className="-mt-2 mb-4 text-xs text-crema/55">Abre directamente la compra de este concierto. No cambia aunque toquéis precios o tipos: se lo podéis dar ya a la sala. Funciona en cuanto el bolo está publicado.</p>
       <form onSubmit={submit} className="flex flex-col gap-3.5">
         {f.image && <img src={f.image} alt="" className="w-full aspect-[16/9] object-cover rounded-xl bg-noche" />}
         <div className="flex gap-2 items-end">

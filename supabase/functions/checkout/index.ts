@@ -35,6 +35,13 @@ serve(["POST"], async req => {
   const items = Array.isArray(body.items)
     ? body.items.slice(0, 20).map((i: { typeId?: unknown; qty?: unknown }) => ({ typeId: String(i?.typeId ?? ""), qty: Number(i?.qty) }))
     : [{ typeId: "general", qty: Number(body.qty) }];
+  // Menores que la sala obliga a ir acompañados: no se venden solas.
+  const want = items.filter(i => i.qty > 0);
+  const kids = (ev.types ?? []).filter(t => t.needsAdult);
+  const kid = kids.find(t => want.some(i => i.typeId === t.id));
+  if (kid && !want.some(i => !kids.some(k => k.id === i.typeId))) {
+    throw new HttpError(`La entrada «${kid.name}» solo se puede comprar junto a una entrada de adulto.`);
+  }
   const mail = email(body.email, "Revisa el email: ahí te llegan las entradas.");
   const newsletter = body.newsletter === true;
   await limit(db, `checkout:email:${mail}`, 8, 60);

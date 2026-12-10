@@ -1,6 +1,7 @@
 -- Avisos de la sala (menores, acceso, DNI…) y documentos para descargar
 -- (autorización de menores, normas…), por evento y por tipo de entrada.
 -- Van en el doc del evento; aquí solo se dejan ver en la web pública.
+-- needsAdult (tipo): entrada de menor que solo se vende junto a otra de adulto.
 -- get_order ya devuelve el doc entero del evento: «mis entradas» los ve.
 create or replace function besta.public_site() returns jsonb
 language sql stable security definer set search_path = besta, public as $$
@@ -14,7 +15,7 @@ language sql stable security definer set search_path = besta, public as $$
         'notice', e.doc->'notice', 'docs', e.doc->'docs',
         'free', f.free,
         'types', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-              'id', t->>'id', 'name', t->'name', 'priceCents', t->'priceCents', 'note', t->'note', 'notice', t->'notice',
+              'id', t->>'id', 'name', t->'name', 'priceCents', t->'priceCents', 'note', t->'note', 'notice', t->'notice', 'needsAdult', t->'needsAdult',
               'channel', t->'channel', 'active', true,
               'salesStart', t->'salesStart', 'salesEnd', t->'salesEnd',
               'free', case when t ? 'limit' and t->>'limit' is not null

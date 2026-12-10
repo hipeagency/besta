@@ -88,6 +88,7 @@ export interface TicketType {
   active: boolean;         // apagado: no se vende, pero lo vendido sigue valiendo
   note?: string;           // una línea en la web: «hasta el 1 de diciembre»
   notice?: string;         // aviso de la sala para quien lleva esta entrada (web y email): «menores: con autorización firmada»
+  needsAdult?: boolean;    // menores que la sala obliga a ir acompañados: solo en un pedido con otra entrada (de adulto)
 }
 
 /* Un archivo para descargar (autorización de menores, normas de la sala…). */

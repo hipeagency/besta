@@ -57,7 +57,7 @@ export interface TicketEvent {
   maxPerOrder: number;
   salesEnabled: boolean;
   salesEnd?: string;
-  types?: { id: string; name: string; priceCents: number; channel: "online" | "puerta" | "ambos"; active: boolean; notice?: string }[];
+  types?: { id: string; name: string; priceCents: number; channel: "online" | "puerta" | "ambos"; active: boolean; notice?: string; needsAdult?: boolean }[];
   notice?: string;                          // aviso de la sala para todo el concierto
   docs?: { name: string; url: string }[];   // archivos para descargar (autorización de menores…)
 }
