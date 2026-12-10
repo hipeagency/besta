@@ -30,6 +30,7 @@ export function gigDraft(g: Gig, ev?: TicketEvent): NewsInput {
   return {
     topic: "fechas", subject: `besta en ${gigTitle(g)}${g.date ? ` · ${exact ? dateShort(g.date) : date}` : ""}`, title: `nos vemos en ${gigTitle(g)}`,
     body: [`${date ? `${date[0].toUpperCase()}${date.slice(1)}` : "Fecha por confirmar"}${venue ? `, ${venue}` : ""}${g.time && exact ? `. Empezamos a las ${g.time}` : ""}.`,
+      ...(g.guest ? [`Con ${g.guest} de artista invitado.`] : []),
       own ? "Las entradas ya están a la venta en besta.es: te llegan al momento con tu QR." : g.externalUrl ? "Entradas e info en el enlace de abajo." : "Te esperamos."].join("\n\n"),
     ctaLabel: own ? "comprar entradas" : g.externalUrl ? "entradas e info" : "ver en la web",
     ctaUrl: own ? buyLink(ev.id) : g.externalUrl || "https://besta.es/#directo",

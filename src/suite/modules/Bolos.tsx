@@ -238,12 +238,14 @@ export function NewGig({ open, onClose, gig }: { open: boolean; onClose: () => v
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="puertas">{id => <Input id={id} type="time" value={f.doors ?? ""} onChange={e => set("doors", e.target.value || undefined)} />}</Field>
-          <Field label="show">{id => <Input id={id} type="time" value={f.time} onChange={e => set("time", e.target.value)} />}</Field>
+          <Pending label="show" value={f.time} onClear={() => set("time", "")}>{(id, off) => <Input id={id} type="time" disabled={off} value={f.time} onChange={e => set("time", e.target.value)} />}</Pending>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="ciudad">{id => <Input id={id} value={f.city} onChange={e => set("city", e.target.value)} />}</Field>
-          <Field label="sala o lugar">{id => <Input id={id} value={f.venue} onChange={e => set("venue", e.target.value)} placeholder="sala, plaza, teatro…" />}</Field>
+          <Pending label="ciudad" value={f.city} onClear={() => set("city", "")}>{(id, off) => <Input id={id} disabled={off} value={f.city} onChange={e => set("city", e.target.value)} />}</Pending>
+          <Pending label="sala o lugar" value={f.venue} onClear={() => set("venue", "")}>{(id, off) => <Input id={id} disabled={off} value={f.venue} onChange={e => set("venue", e.target.value)} placeholder="sala, plaza, teatro…" />}</Pending>
         </div>
+        <Field label="artista invitado (opcional)" hint="Sale en la web, en la compra de entradas, en el enlace y en los emails: «besta + …».">{id =>
+          <Input id={id} value={f.guest ?? ""} onChange={e => set("guest", e.target.value || undefined)} placeholder="nombre del artista o grupo" />}</Field>
         <Field label="festival o evento" hint="Si el bolo forma parte de uno.">{id => <Input id={id} value={f.event ?? ""} onChange={e => set("event", e.target.value)} placeholder="Sonorama Ribera, fiestas de…" />}</Field>
         <Field label="dirección">{id => <Input id={id} value={f.address ?? ""} onChange={e => set("address", e.target.value)} />}</Field>
         <div className="grid grid-cols-2 gap-3">
@@ -288,6 +290,7 @@ export function NewGig({ open, onClose, gig }: { open: boolean; onClose: () => v
               <option value="externa">las vende otro (enlace)</option>
             </Select>
           )}</Field>
+          {f.ticketing !== "ninguna" && <p className="text-xs text-crema/55 -mt-1">Mientras la venta no esté abierta{f.ticketing === "externa" ? " (o no haya enlace)" : ""}, en la web sale «entradas próximamente» con «avísame».</p>}
           {f.ticketing === "externa" && <Field label="enlace de entradas o info">{id => <Input id={id} type="url" value={f.externalUrl ?? ""} onChange={e => set("externalUrl", e.target.value)} />}</Field>}
           {f.ticketing !== "ninguna" && (
             <Toggle checked={!!f.soldOut} onChange={v => set("soldOut", v)} className="self-start"
@@ -313,5 +316,26 @@ export function NewGig({ open, onClose, gig }: { open: boolean; onClose: () => v
         {gig && <Button type="button" variant="quiet" className="self-start" onClick={del} disabled={remove.pending}>borrar bolo</Button>}
       </form>
     </Sheet>
+  );
+}
+
+/* Un dato que puede estar «por confirmar»: marcado, el campo se vacía y en la
+   web sale «… por confirmar». Vacío es lo mismo que marcado; al escribir algo
+   se desmarca solo. */
+function Pending({ label, value, onClear, children }: {
+  label: string; value?: string; onClear: () => void; children: (id: string, off: boolean) => React.ReactNode;
+}) {
+  const [pending, setPending] = useState(!value);
+  useEffect(() => { if (value) setPending(false); }, [value]);
+  return (
+    <Field label={label}>{id => (
+      <div className="flex flex-col gap-1.5">
+        {children(id, false)}
+        <label className="flex items-center gap-2 text-xs text-crema/65">
+          <input type="checkbox" checked={pending} onChange={e => { setPending(e.target.checked); if (e.target.checked) onClear(); }} className="size-4 accent-senal" />
+          por confirmar
+        </label>
+      </div>
+    )}</Field>
   );
 }

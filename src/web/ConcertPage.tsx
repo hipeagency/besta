@@ -41,7 +41,7 @@ export default function ConcertPage() {
   const { gig: g, event: e } = data as Extract<PublicEvent, { gig: unknown }>;
   const image = g.poster || e.image || "/img/escenario-azul.jpg";
   const ev: IslandEvent = {
-    id: e.id, name: e.name, city: g.city, venue: g.venue, address: g.address, date: g.date, time: g.time,
+    id: e.id, name: e.name, city: g.city, venue: g.venue, address: g.address, guest: g.guest, date: g.date, time: g.time,
     priceCents: e.priceCents, maxPerOrder: e.maxPerOrder, image, types: e.types, notice: e.notice, docs: e.docs,
   };
   const soldOut = !!g.soldOut || e.stock === "agotado";
@@ -55,6 +55,7 @@ export default function ConcertPage() {
         <img src={image} alt={`Cartel de besta en ${g.city}`} className="w-full rounded-2xl" />
         <p className="font-mono text-senal tracking-wider text-sm">{when}</p>
         <h1 className="text-4xl font-extrabold tracking-[-.02em] leading-none">besta en {g.city}</h1>
+        {g.guest && <p className="text-xl font-semibold text-senal -mt-2">+ {g.guest}</p>}
         <p className="text-crema/80">{[g.event, g.venue].filter(Boolean).join(" · ")}</p>
         {(g.venue || g.address) && (
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([g.venue, g.address, g.city].filter(Boolean).join(", "))}`}

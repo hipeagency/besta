@@ -75,6 +75,7 @@ export interface Gig {
   ticketing: "propia" | "externa" | "ninguna";
   externalUrl?: string;
   poster?: string;         // cartel o post del concierto
+  guest?: string;          // artista invitado
   schedule: unknown[];
   contacts: unknown[];
   checklist: Record<string, boolean>;

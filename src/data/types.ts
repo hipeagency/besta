@@ -71,6 +71,7 @@ export interface Gig {
   bandsintownId?: string;  // si existe en Bandsintown (de ahí lo coge Spotify)
   soldOut?: boolean;       // cartel de sold out en la web; al marcarlo se cierra la venta propia
   poster?: string;         // cartel o post del concierto (bucket web): foto de los emails del bolo
+  guest?: string;          // artista invitado: «besta + …» en la web, la compra y los emails
   privateSale?: boolean;   // venta privada: se compra con el enlace aunque el bolo no salga en la web
   revealAt?: ISODateTime;  // se desvela solo a esta hora: pasa a «en la web» (cron besta-desvelar, cada 5 min)
 }
