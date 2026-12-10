@@ -577,7 +577,11 @@ function Settings({ ev, gig: g, minCapacity }: { ev: TicketEvent; gig?: Gig; min
           <div role="group" aria-labelledby="ev-max"><Stepper value={f.maxPerOrder} onChange={v => set("maxPerOrder", v)} min={1} max={20} /></div>
         </div>
         <Field label="fin de la venta online" hint="Vacío: hasta agotar o hasta que la cerréis.">{id =>
-          <Input id={id} type="datetime-local" value={f.salesEnd} onChange={e => set("salesEnd", e.target.value)} className="font-mono" />}</Field>
+          <div className="flex flex-col gap-1.5">
+            <Input id={id} type="datetime-local" value={f.salesEnd} onChange={e => set("salesEnd", e.target.value)} className="font-mono" />
+            {f.salesEnd && Date.parse(f.salesEnd) < Date.now() && (
+              <span className="text-xs text-senal">Esta fecha ya ha pasado: la venta online está cerrada. ¿El año está bien?</span>)}
+          </div>}</Field>
         <Field label="descripción">{id => <Textarea id={id} rows={3} value={f.description} onChange={e => set("description", e.target.value)} />}</Field>
         <Field label="aviso de la sala (opcional)" hint="Para todo el concierto. Sale al comprar, en el email de las entradas y en «mis entradas». Los avisos de un solo tipo (menores…) van en el tipo.">{id =>
           <Textarea id={id} rows={3} value={f.notice} onChange={e => set("notice", e.target.value)} placeholder="Menores de 16 años solo acompañados de madre, padre o tutor, con la autorización firmada. Se pedirá DNI en la puerta." />}</Field>

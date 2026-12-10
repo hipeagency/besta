@@ -46,7 +46,8 @@ export default function ConcertPage() {
   };
   const soldOut = !!g.soldOut || e.stock === "agotado";
   // Se compra si la venta está abierta y algún tipo online ya está en fecha.
-  const buyable = data.state === "venta" && !soldOut && (e.types ?? []).some(t => onlineOpen(t));
+  const ended = !!e.salesEnd && Date.parse(e.salesEnd) < Date.now();
+  const buyable = data.state === "venta" && !soldOut && !ended && (e.types ?? []).some(t => onlineOpen(t));
   const when = [g.date ? `${dateLabel(g.date)} ${g.date.slice(0, 4)}` : "fecha por confirmar", g.time].filter(Boolean).join(" · ");
 
   return (

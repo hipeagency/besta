@@ -33,7 +33,8 @@ const rows = [...upcoming, ...past].map(g => {
   const ev = eventOf(g.id);
   /* Sold out: marcado a mano en la suite o, con venta propia, sin plazas libres. */
   const soldOut = !g.teaser && !isPast(g.date) && (!!g.soldOut || (g.ticketing === "propia" && (ev as { stock?: string } | undefined)?.stock === "agotado"));
-  const own = !g.teaser && g.ticketing === "propia" && ev && (ev as { salesEnabled?: boolean }).salesEnabled !== false && !isPast(g.date) && !soldOut;
+  const own = !g.teaser && g.ticketing === "propia" && ev && (ev as { salesEnabled?: boolean }).salesEnabled !== false
+    && !((ev as { salesEnd?: string }).salesEnd && Date.parse((ev as { salesEnd?: string }).salesEnd!) < Date.now()) && !isPast(g.date) && !soldOut;
   // Hay entradas pero aún no se pueden comprar (venta sin abrir o sin enlace): «próximamente».
   const ticketsSoon = !g.teaser && !own && !soldOut && !isPast(g.date) && (g.ticketing === "propia" || (g.ticketing === "externa" && !g.externalUrl));
   return { g, ev, own, soldOut, ticketsSoon, past: isPast(g.date) };
