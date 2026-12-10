@@ -37,7 +37,7 @@ export const trackers = {
 /* Captcha de Cloudflare Turnstile (clave pública, «site key»). Vacía = sin
    captcha. Al rellenarla, poner a la vez el secreto en Supabase:
    supabase secrets set TURNSTILE_SECRET=… (si no, la web lo manda y nadie lo mira). */
-export const turnstileSiteKey = "";
+export const turnstileSiteKey = "0x4AAAAAAGpty2WN-ISd2oRz";
 
 /* Entrevista en Ràdio Castelldefels 98.0 FM (antes en /radio.html). */
 export const radioAudio = "/audio/entrevista-radio-castelldefels.m4a";
