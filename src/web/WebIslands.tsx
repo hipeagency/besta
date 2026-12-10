@@ -11,7 +11,7 @@ import { radioAudio } from "./content";
 import Cookies from "./Cookies";
 import { Captcha, useCaptcha } from "./Captcha";
 import { EventNotice } from "./EventNotice";
-import { Button, Field, Input, Modal, Stepper, Textarea, ToastProvider } from "@/components/ui";
+import { Button, Field, Input, Modal, Stepper, Textarea, ToastProvider, useToast } from "@/components/ui";
 import { cx, dateLabel, eur } from "@/lib/format";
 import { Icon } from "@/components/ui/icons";
 
@@ -106,6 +106,15 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
     api.publicTickets(ev.id).then(r => { setStock(r.stock); setSelling(r.selling); if (r.types.length) setTypes(r.types); setInfo({ notice: r.notice, docs: r.docs }); }).catch(() => setStock(null)).finally(() => setLoaded(true));
   }, [ev.id]);
 
+  // Con la compra abierta, la dirección es la del concierto: se puede copiar o
+  // recargar y lleva aquí mismo. Al cerrar vuelve a la de antes.
+  const shareUrl = `${location.origin}/concierto/${encodeURIComponent(ev.id)}/`;
+  useEffect(() => {
+    const before = location.pathname + location.search + location.hash;
+    if (location.pathname !== new URL(shareUrl).pathname) history.replaceState(history.state, "", shareUrl);
+    return () => { if (!before.startsWith("/concierto/")) history.replaceState(history.state, "", before); };
+  }, [shareUrl]);
+
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", h);
@@ -155,6 +164,7 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
         <div className="vig relative h-[150px] sm:h-[200px] shrink-0 overflow-hidden">
           <img src={ev.image} alt="" className="size-full object-cover" />
           <div className="scan absolute inset-0" />
+          <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()}`} />
           <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute top-3.5 right-3.5 size-11 rounded-full bg-noche text-xl">×</button>
         </div>
 
@@ -348,5 +358,22 @@ function Gallery({ onClose }: { onClose: () => void }) {
         <button type="button" onClick={() => go(1)} aria-label="Foto siguiente" className="sm:hidden size-11 rounded-full bg-tubo grid place-items-center"><Icon name="flecha" size={18} /></button>
       </div>
     </div>
+  );
+}
+
+/* Compartir el enlace de compra: en el móvil, el menú del sistema (WhatsApp,
+   Instagram…); si no hay, se copia. */
+function ShareButton({ url, title }: { url: string; title: string }) {
+  const toast = useToast();
+  async function share() {
+    if (navigator.share) {
+      try { await navigator.share({ title, url }); return; }
+      catch (e) { if ((e as Error).name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(url); toast("Enlace copiado", "ok"); }
+    catch { window.prompt("Copia el enlace:", url); }
+  }
+  return (
+    <button type="button" onClick={share} className="absolute top-3.5 right-[66px] h-11 px-4 rounded-full bg-noche text-sm font-semibold">compartir</button>
   );
 }
