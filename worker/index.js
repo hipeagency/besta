@@ -16,16 +16,18 @@ const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const m = url.pathname.match(/^\/concierto\/([^/]+)\/?$/);
+    // /concierto/<evento>/ (compra) y /bolo/<id>/ (info del bolo).
+    const m = url.pathname.match(/^\/(concierto|bolo)\/([^/]+)\/?$/);
     if (!m) return env.ASSETS.fetch(request);
     if (!url.pathname.endsWith("/")) return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
+    const kind = m[1];
 
-    const shell = await env.ASSETS.fetch(new Request(new URL("/concierto/", url), request));
+    const shell = await env.ASSETS.fetch(new Request(new URL(`/${kind}/`, url), request));
     if (!shell.ok) return shell;
 
-    let meta = { title: "besta · entradas", description: "Entradas para los conciertos de besta.", image: `${SITE}/img/og.jpg`, standard: true };
+    let meta = { title: kind === "bolo" ? "besta · concierto" : "besta · entradas", description: "Los conciertos de besta.", image: `${SITE}/img/og.jpg`, standard: true };
     try {
-      meta = await describe(decodeURIComponent(m[1]), env) ?? meta;
+      meta = await (kind === "bolo" ? describeGig : describe)(decodeURIComponent(m[2]), env) ?? meta;
     } catch (e) {
       console.error("public_event", e);   // sin datos: la vista previa genérica, la página funciona igual
     }
@@ -55,17 +57,38 @@ export default {
   },
 };
 
-async function describe(id, env) {
-  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/public_event`, {
+async function rpc(env, fn, body) {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: {
       apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
       "Content-Type": "application/json", "Content-Profile": "besta", "Accept-Profile": "besta",
     },
-    body: JSON.stringify({ ev: id }),
+    body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`public_event ${r.status}`);
-  const d = await r.json();
+  if (!r.ok) throw new Error(`${fn} ${r.status}`);
+  return r.json();
+}
+
+/* Vista previa de la página de un bolo. */
+async function describeGig(id, env) {
+  const d = await rpc(env, "public_gig_page", { gid: id });
+  if (!d?.gig) return null;
+  const g = d.gig;
+  const when = [g.date ? fecha(g.date) : "", g.time].filter(Boolean).join(" · ");
+  const where = [g.event, g.venue, g.city].filter(Boolean).join(" · ");
+  const how = g.soldOut ? "Agotado." : g.ticketing === "ninguna" ? "Entrada gratuita."
+    : g.ticketing === "propia" && d.eventId ? "Entradas en besta.es." : g.externalUrl ? "Entradas a la venta." : "Entradas próximamente.";
+  return {
+    title: `besta${g.acoustic ? " en acústico" : ""}${g.guest ? ` + ${g.guest}` : ""} en ${g.city || "concierto"}${when ? ` · ${when}` : ""}`,
+    description: `${where ? `${where}. ` : ""}${how}`,
+    image: g.poster ? (g.poster.startsWith("http") ? g.poster : `${SITE}${g.poster.startsWith("/") ? "" : "/"}${g.poster}`) : `${SITE}/img/og.jpg`,
+    standard: !g.poster,
+  };
+}
+
+async function describe(id, env) {
+  const d = await rpc(env, "public_event", { ev: id });
   if (!d) return null;
   if (d.state === "cancelado") return { title: "besta · concierto cancelado", description: "Este concierto se ha cancelado.", image: `${SITE}/img/og.jpg`, standard: true };
   if (d.hidden) return { title: "besta · entradas próximamente", description: "Las entradas saldrán muy pronto. Apúntate y te avisamos.", image: `${SITE}/img/og.jpg`, standard: true };

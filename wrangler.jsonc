@@ -11,7 +11,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/concierto/*"]
+    "run_worker_first": ["/concierto/*", "/bolo/*"]
   },
   // Públicos (van también en la web): la URL de la API y la clave anon.
   "vars": {

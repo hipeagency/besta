@@ -1,0 +1,9 @@
+---
+/* Plantilla de besta.es/bolo/<id>/: la sirve el Worker con la vista previa de
+   ese bolo (worker/index.js) y GigPage pinta la info. */
+import Base from "@/layouts/Base.astro";
+import GigPage from "@/web/GigPage";
+---
+<Base title="concierto · besta" description="Concierto de besta." noindex>
+  <GigPage client:only="react" />
+</Base>

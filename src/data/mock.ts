@@ -174,6 +174,14 @@ export const mockApi = {
     return tick({ stock: stockLevel(free, ev.capacity), selling: false, types, notice: ev.notice, docs: ev.docs });
   },
 
+  /* La página de un bolo (como besta.public_gig_page). */
+  async publicGig(gigId: ID): Promise<{ gig: Gig; eventId?: ID } | null> {
+    const d = load();
+    const g = d.gigs.find(x => x.id === gigId);
+    if (!g || !g.published || g.teaser || g.status === "cancelado") return null;
+    return { gig: g, eventId: d.events.find(e => e.gigId === g.id)?.id };
+  },
+
   /* El enlace del concierto (como besta.public_event). */
   async publicEvent(eventId: ID): Promise<PublicEvent | null> {
     const d = load();

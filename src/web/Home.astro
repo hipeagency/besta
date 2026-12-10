@@ -151,7 +151,7 @@ const jsonLd = {
                     : next.g.dateTbc
                     ? <><div class="text-xs">{mon(next.g.date)}</div><div class="text-[20px] font-medium mt-1.5">{next.g.date.slice(0, 4)}</div></>
                     : <><div class="text-xs">{mon(next.g.date)}</div><div class="text-[30px] font-medium mt-1">{dayNum(next.g.date)}</div></>}</div>
-                  <div class="min-w-0"><div class="text-xl font-semibold">{next.g.city || "ciudad por confirmar"}</div><div class="text-[15px] text-crema/70">{place(next.g)}</div></div>
+                  <div class="min-w-0"><a href={next.g.teaser ? "#directo" : `/bolo/${encodeURIComponent(next.g.id)}/`} class="block text-xl font-semibold hover:underline underline-offset-4">{next.g.city || "ciudad por confirmar"}</a><div class="text-[15px] text-crema/70">{place(next.g)}</div></div>
                 </div>
                 {next.own && <button type="button" data-tickets={next.ev!.id} class="h-12 rounded-full bg-senal text-noche font-semibold">{buyLabel(next.ev!)} · {priceLabel(next.ev!)}</button>}
                 {next.soldOut && <p class="h-12 rounded-full border-[1.5px] border-senal text-senal font-mono font-medium tracking-[.14em] flex items-center justify-center">SOLD OUT</p>}
@@ -214,7 +214,7 @@ const jsonLd = {
           <li class="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 px-2 border-b border-crema/15 hover:bg-crema/[.03]">
             <span class="w-[120px] font-mono text-[15px] tracking-wider">{webDate(g)}</span>
             <div class="flex-[1_1_220px] min-w-0">
-              <div class={`text-[28px] sm:text-[30px] font-bold tracking-[-.02em] leading-tight ${past ? "text-crema/70" : ""}`}>{g.city || "ciudad por confirmar"}</div>
+              <a href={`/bolo/${encodeURIComponent(g.id)}/`} class={`block text-[28px] sm:text-[30px] font-bold tracking-[-.02em] leading-tight hover:underline underline-offset-4 ${past ? "text-crema/70" : ""}`}>{g.city || "ciudad por confirmar"}</a>
               {(g.acoustic || g.guest) && <div class="text-[15px] text-senal-suave">{[g.acoustic ? "en acústico" : "", g.guest ? `+ ${g.guest}` : ""].filter(Boolean).join(" · ")}</div>}
               <div class="text-[15px] text-crema/70">{place(g)}</div>
             </div>
@@ -222,10 +222,11 @@ const jsonLd = {
             {ticketsSoon && <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-senal text-senal font-semibold">avísame</button>}
             {own && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-senal/15 text-senal-suave inline-flex items-center gap-1.5"><Punto />a la venta</span>}
             {soldOut && <span class="font-mono text-sm font-medium tracking-[.14em] px-3.5 py-2 rounded-full border-[1.5px] border-senal text-senal -rotate-2">SOLD OUT</span>}
-            {!own && !soldOut && !past && g.ticketing === "externa" && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/10 text-crema/80">entradas fuera</span>}
+            {!soldOut && !past && g.ticketing === "ninguna" && <span class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-senal text-senal font-semibold inline-flex items-center justify-center">entrada gratuita</span>}
             {past && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/5 text-crema/60">pasado</span>}
             {own && <button type="button" data-tickets={ev!.id} class="h-12 min-w-[168px] px-5 rounded-full bg-senal text-noche font-semibold">entradas · {priceLabel(ev!)}</button>}
-            {!own && !soldOut && g.externalUrl && <a href={g.externalUrl} target="_blank" rel="noopener" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-crema/40 flex items-center justify-center gap-2 font-medium">más info <Icon name="externo" size={16} /></a>}
+            {!own && !soldOut && !past && g.externalUrl && <a href={g.externalUrl} target="_blank" rel="noopener" class={`h-12 min-w-[168px] px-5 rounded-full flex items-center justify-center gap-2 font-semibold ${g.ticketing === "externa" ? "bg-senal text-noche" : "border-[1.5px] border-crema/40"}`}>{g.ticketing === "externa" ? "entradas" : "más info"} <Icon name="externo" size={16} /></a>}
+            {!past && <a href={`/bolo/${encodeURIComponent(g.id)}/`} class="text-sm underline underline-offset-2 text-crema/70">info</a>}
           </li>
         ))}
       </ul>

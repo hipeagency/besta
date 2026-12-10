@@ -126,6 +126,11 @@ export const supabaseApi = {
     const ev = p && "event" in p ? p.event : undefined;
     return { stock: ev?.stock ?? "agotado", selling: !!ev?.selling, types: ev?.types ?? [], notice: ev?.notice, docs: ev?.docs };
   },
+  async publicGig(gigId: ID): Promise<{ gig: Gig; eventId?: ID } | null> {
+    const { data, error } = await sb().rpc("public_gig_page", { gid: gigId });
+    fail(error);
+    return (data as { gig: Gig; eventId?: ID } | null) ?? null;
+  },
   async publicEvent(eventId: ID): Promise<PublicEvent | null> {
     const { data, error } = await sb().rpc("public_event", { ev: eventId });
     fail(error);
