@@ -11,6 +11,6 @@ serve(["POST"], async req => {
   const body = await readJson(req);
   const db = adminClient();
   await limitIp(db, req, "merch-checkout", 20, 10);
-  await verifyCaptcha(req, body.captcha);
+  await verifyCaptcha(req, body.captcha, db);
   return json(req, await merchCheckout(db, body));
 });

@@ -44,10 +44,20 @@ export async function limitIp(db: Admin, req: Request, what: string, max: number
   if (ip) await limit(db, `${what}:ip:${ip}`, max, minutes);
 }
 
-export async function verifyCaptcha(req: Request, token: unknown) {
+/* El captcha suma, pero nunca deja a nadie sin comprar: si el navegador no
+   consigue token (bloqueadores, navegadores estrictos, Cloudflare dudando…)
+   o Cloudflare lo rechaza, se deja pasar con un límite mucho más estricto por
+   IP (`db`). Sin `db`, un fallo bloquea. Un fallo de configuración (secreto
+   mal puesto) se registra y deja pasar. */
+export async function verifyCaptcha(req: Request, token: unknown, db?: Admin) {
   const secret = optEnv("TURNSTILE_SECRET");
   if (!secret) return;
-  if (typeof token !== "string" || !token || token.length > 2048) throw new HttpError(NO_CAPTCHA, 403);
+  const fallback = async (why: string) => {
+    console.warn("captcha sin validar:", why);
+    if (!db) throw new HttpError(NO_CAPTCHA, 403);
+    await limit(db, `nocaptcha:${clientIp(req)}`, 6, 60);
+  };
+  if (typeof token !== "string" || !token || token.length > 2048) return fallback("sin token");
   const form = new FormData();
   form.append("secret", secret);
   form.append("response", token);
@@ -62,6 +72,7 @@ export async function verifyCaptcha(req: Request, token: unknown) {
     return;
   }
   if (res.success) return;
-  console.warn("turnstile", res["error-codes"]);
-  throw new HttpError(NO_CAPTCHA, 403);
+  const codes = res["error-codes"] ?? [];
+  if (codes.some(c => c.includes("secret"))) { console.error("TURNSTILE_SECRET mal configurado:", codes); return; }
+  return fallback(codes.join(",") || "rechazado");
 }

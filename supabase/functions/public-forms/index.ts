@@ -23,7 +23,7 @@ serve(["POST"], async req => {
 
   const db = adminClient();
   await limitIp(db, req, "forms", 15, 10);
-  await verifyCaptcha(req, body.captcha);
+  await verifyCaptcha(req, body.captcha, db);
   switch (body.type) {
     case "lead": return json(req, await lead(db, body));
     case "merch": return json(req, await merch(db, body));

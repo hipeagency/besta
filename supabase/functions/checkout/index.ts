@@ -20,7 +20,7 @@ serve(["POST"], async req => {
   const db = adminClient();
   // Antes de apartar nada: un bot no puede dejar un concierto «agotado» de mentira.
   await limitIp(db, req, "checkout", 20, 10);
-  await verifyCaptcha(req, body.captcha);
+  await verifyCaptcha(req, body.captcha, db);
   const evRow = await getRow<TicketEvent>(db, "events", eventId);
   if (!evRow) throw new HttpError("Este evento ya no existe.");
   const ev = evRow.doc;

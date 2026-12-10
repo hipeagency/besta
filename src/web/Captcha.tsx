@@ -34,6 +34,7 @@ interface Ctl {
   id: string | null;
   used: boolean;
   wait: ((t: string | undefined) => void) | null;
+  retried?: boolean;
 }
 
 export function useCaptcha() {
@@ -49,8 +50,10 @@ export function useCaptcha() {
       if (!c.id) return undefined;
       if (c.used) ts.reset(c.id);
       c.used = true;
+      c.retried = false;
       return new Promise(resolve => {
-        const timer = setTimeout(() => { c.wait = null; resolve(undefined); }, 60000);
+        // Sin respuesta en 20 s, se envía sin token: mejor que dejar el botón colgado.
+        const timer = setTimeout(() => { c.wait = null; resolve(undefined); }, 20000);
         c.wait = t => { clearTimeout(timer); c.wait = null; resolve(t); };
         ts.execute(c.id!);
       });
@@ -73,7 +76,13 @@ export function Captcha({ c }: { c: ReturnType<typeof useCaptcha> }) {
         size: "flexible",
         language: "es",
         callback: (t: string) => ctl.wait?.(t),
-        "error-callback": () => { ctl.wait?.(undefined); return true; },
+        // Si falla, un segundo intento; si vuelve a fallar, se envía sin token
+        // (el servidor deja pasar con un límite más estricto).
+        "error-callback": () => {
+          if (ctl.wait && !ctl.retried && ctl.id) { ctl.retried = true; window.turnstile?.reset(ctl.id); window.turnstile?.execute(ctl.id); }
+          else ctl.wait?.(undefined);
+          return true;
+        },
         "expired-callback": () => { ctl.used = true; },
       });
       ctl.used = false;

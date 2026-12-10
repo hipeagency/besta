@@ -3,7 +3,7 @@ import Base from "@/layouts/Base.astro";
 import WebIslands from "@/web/WebIslands";
 import MerchRequest from "@/web/MerchRequest";
 import { loadSiteData } from "@/web/siteData";
-import { Icon, Punto } from "@/components/ui/icons";
+import { Icon } from "@/components/ui/icons";
 import { platforms, socials, single, bio, contactEmail } from "@/web/content";
 import { dateLabel, dayNum, mon, monYear, eur, isPast } from "@/lib/format";
 import type { Gig, TicketEvent } from "@/data/types";
@@ -222,7 +222,6 @@ const jsonLd = {
             </div>
             {ticketsSoon && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/10 text-crema/80">entradas próximamente</span>}
             {ticketsSoon && <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-crema/45 text-crema font-semibold inline-flex items-center justify-center gap-2"><Icon name="reloj" size={16} />avísame</button>}
-            {own && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-senal/15 text-senal-suave inline-flex items-center gap-1.5"><Punto />a la venta</span>}
             {soldOut && <span class="font-mono text-sm font-medium tracking-[.14em] px-3.5 py-2 rounded-full border-[1.5px] border-senal text-senal -rotate-2">SOLD OUT</span>}
             {!soldOut && !past && g.ticketing === "ninguna" && <span class="min-w-[168px] text-center font-mono text-sm tracking-wider text-senal">ENTRADA GRATUITA</span>}
             {past && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/5 text-crema/60">pasado</span>}
