@@ -9,6 +9,7 @@ import { eventTypes, onlineClosedReason, onlineOpen } from "@/data/tickets";
 import { SubscribeForm } from "./Subscribe";
 import { radioAudio } from "./content";
 import Cookies from "./Cookies";
+import { Captcha, useCaptcha } from "./Captcha";
 import { Button, Field, Input, Modal, Stepper, Textarea, ToastProvider } from "@/components/ui";
 import { cx, dateLabel, eur } from "@/lib/format";
 import { Icon } from "@/components/ui/icons";
@@ -86,6 +87,7 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
   const [nl, setNl] = useState(false);
   const [step, setStep] = useState<"form" | "paying">("form");
   const [error, setError] = useState("");
+  const captcha = useCaptcha();
 
   useEffect(() => {
     api.publicTickets(ev.id).then(r => { setLeft(r.free); if (r.types.length) setTypes(r.types); }).catch(() => setLeft(null)).finally(() => setLoaded(true));
@@ -120,7 +122,7 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
     try {
       setStep("paying");
       const items = Object.entries(qty).filter(([, n]) => n > 0).map(([typeId, n]) => ({ typeId, qty: n }));
-      const { redirectUrl } = await api.checkout({ eventId: ev.id, items, email, newsletter: nl });
+      const { redirectUrl } = await api.checkout({ eventId: ev.id, items, email, newsletter: nl, captcha: await captcha.token() });
       // De verdad aquí se va a Stripe Checkout. De prueba, directo a «gracias».
       setTimeout(() => { window.location.href = redirectUrl; }, 900);
     } catch (err) {
@@ -192,6 +194,7 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
               <span className="font-mono text-[30px]">{amount || !total ? eur(amount) : "gratis"}</span>
             </div>
 
+            <Captcha c={captcha} />
             {error && <p role="alert" className="rounded-xl bg-crema text-noche px-4 py-3 text-sm">{error}</p>}
 
             <Button type="submit" variant="primary" size="lg" block disabled={soldOut || nothing || !total}>{total && !amount ? "reservar gratis" : "pagar con tarjeta"}</Button>
@@ -221,18 +224,23 @@ const dateTimeShort = (iso: string) =>
 function ContactModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) setSent(false); }, [open]);
+  const [error, setError] = useState("");
+  const captcha = useCaptcha();
+  useEffect(() => { if (open) { setSent(false); setError(""); } }, [open]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    setBusy(true);
-    await api.submitLead({
-      name: String(f.get("name")), org: String(f.get("org")), city: String(f.get("city")),
-      date: String(f.get("date") || "") || undefined, email: String(f.get("email")), message: String(f.get("message")),
-    });
+    setError(""); setBusy(true);
+    try {
+      await api.submitLead({
+        name: String(f.get("name")), org: String(f.get("org")), city: String(f.get("city")),
+        date: String(f.get("date") || "") || undefined, email: String(f.get("email")), message: String(f.get("message")),
+        captcha: await captcha.token(),
+      });
+      setSent(true);
+    } catch (err) { setError((err as Error).message); }
     setBusy(false);
-    setSent(true);
   }
 
   const light = "h-12 bg-white border-noche/25 text-noche placeholder:text-noche/40";
@@ -248,6 +256,8 @@ function ContactModal({ open, onClose }: { open: boolean; onClose: () => void })
           <Field label="Fecha aproximada">{id => <Input id={id} name="date" type="date" className={light} />}</Field>
           <Field label="Email" className="sm:col-span-2">{id => <Input id={id} name="email" type="email" required autoComplete="email" className={light} />}</Field>
           <Field label="Qué tienes en mente" className="sm:col-span-2">{id => <Textarea id={id} name="message" rows={3} required className="bg-white border-noche/25 text-noche" />}</Field>
+          <Captcha c={captcha} />
+          {error && <p role="alert" className="sm:col-span-2 rounded-xl bg-noche text-crema px-4 py-3 text-sm">{error}</p>}
           <Button type="submit" variant="primary" size="lg" block className="sm:col-span-2 mt-1" disabled={busy}>{busy ? "enviando…" : "enviar"}</Button>
           <p className="sm:col-span-2 text-xs text-noche/65">Usamos tus datos solo para contestarte y preparar el presupuesto (<a href="/legal/privacidad/" className="underline">privacidad</a>).</p>
         </form>

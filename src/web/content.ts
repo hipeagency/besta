@@ -34,5 +34,10 @@ export const trackers = {
   metaPixelId: "",         // id del píxel de Meta (Instagram/Facebook Ads)
 };
 
+/* Captcha de Cloudflare Turnstile (clave pública, «site key»). Vacía = sin
+   captcha. Al rellenarla, poner a la vez el secreto en Supabase:
+   supabase secrets set TURNSTILE_SECRET=… (si no, la web lo manda y nadie lo mira). */
+export const turnstileSiteKey = "";
+
 /* Entrevista en Ràdio Castelldefels 98.0 FM (antes en /radio.html). */
 export const radioAudio = "/audio/entrevista-radio-castelldefels.m4a";

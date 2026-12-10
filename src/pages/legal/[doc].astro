@@ -1,6 +1,6 @@
 ---
 import Base from "@/layouts/Base.astro";
-import { trackers } from "@/web/content";
+import { trackers, turnstileSiteKey } from "@/web/content";
 
 /* Textos legales de besta.es. Al cambiar algo, actualiza la fecha de abajo. */
 export function getStaticPaths() {
@@ -45,6 +45,7 @@ export function getStaticPaths() {
         "Cloudflare, que aloja la web, puede poner una cookie técnica para protegerla de ataques y bots.",
         "Si algún día añadimos analítica o publicidad, te pediremos permiso antes de cargar nada y lo contaremos aquí.",
       ]),
+      ...(turnstileSiteKey ? ["Para frenar bots, los formularios y la compra usan Cloudflare Turnstile: comprueba tu navegador sin cookies de seguimiento ni de publicidad."] : []),
       "Las tipografías se sirven desde besta.es, sin pasar por Google.",
       "El pago de las entradas se hace en la página de Stripe, que usa sus propias cookies para evitar fraudes.",
     ] } },
@@ -52,12 +53,13 @@ export function getStaticPaths() {
       `Responsable: ${OWNER}.`,
       "Entradas: tu nombre y email, para mandarte las entradas, la factura y avisos de ese concierto (cambios de hora, aplazamientos). Base: el contrato de compra. Las facturas se guardan los años que exige la ley fiscal.",
       "Contratación y prensa: lo que nos escribes en el formulario, para contestarte y preparar el presupuesto. Base: tu petición. Se guarda mientras dure la conversación y, si hay concierto, lo que exija la ley.",
-      "Merch: nombre, email, teléfono y, si pides envío, la dirección, para apartarte el pedido y dártelo. Base: tu pedido.",
-      "Avisos y newsletter: tu email (y nombre y ciudad si los das), solo si te apuntas y lo confirmas desde el email que te mandamos. Base: tu consentimiento. Te puedes dar de baja con el enlace de cada email.",
-      "Quién nos ayuda (encargados del tratamiento): Stripe (pagos; nunca vemos los datos de tu tarjeta), Brevo (envío de emails), Supabase (base de datos, alojada en la UE) y Cloudflare (alojamiento de la web). No vendemos ni cedemos tus datos a nadie más.",
+      "Merch: nombre, email, teléfono y, si pides envío, la dirección, para apartarte el pedido y dártelo. Base: tu pedido. Se guarda mientras dure el pedido o el encargo y, si lo pagas, lo que exija la ley fiscal.",
+      "Avisos y newsletter: tu email (y nombre y ciudad si los das), solo si te apuntas y lo confirmas desde el email que te mandamos. Base: tu consentimiento. Te puedes dar de baja con el enlace de cada email, y entonces dejamos de usarlo.",
+      "Seguridad: para frenar bots y abusos (compras falsas, spam desde los formularios), contamos los intentos por IP y por email. Solo guardamos un resumen cifrado (hash) que no permite saber la IP ni el email, y se borra en 24 horas. Base: nuestro interés legítimo en proteger la web y las ventas.",
+      `Quién nos ayuda (encargados del tratamiento): Stripe (pagos; nunca vemos los datos de tu tarjeta), Brevo (envío de emails), Supabase (base de datos, alojada en la UE) y Cloudflare (alojamiento de la web y protección contra bots)${trackers.googleAnalyticsId ? " y, solo si aceptas las cookies de analítica, Google (Google Analytics)" : ""}. No vendemos ni cedemos tus datos a nadie más.`,
       "Algunos de estos proveedores son empresas de EE. UU. y podrían acceder a datos desde allí. Lo hacen con las garantías que exige el RGPD: el Marco de Privacidad de Datos UE-EE. UU. o las cláusulas contractuales tipo de la Comisión Europea.",
       "No tomamos decisiones automáticas sobre ti ni hacemos perfiles. Si tienes menos de 14 años, necesitas el permiso de tus padres o tutores para darnos tus datos.",
-      "Puedes pedir acceso, rectificación, borrado, limitación, oposición o portabilidad de tus datos en besta@besta.es, y retirar tu consentimiento cuando quieras. Si no te contestamos bien, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).",
+      "Puedes pedir acceso, rectificación, borrado, limitación, oposición o portabilidad de tus datos en besta@besta.es, y retirar tu consentimiento cuando quieras. Te contestamos en un mes como mucho. Si no te contestamos bien, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).",
     ] } },
   ];
 }
@@ -67,7 +69,7 @@ const { title, description, body } = Astro.props;
   <main class="max-w-[720px] mx-auto px-5 py-16 flex flex-col gap-6">
     <a href="/" class="logo-crop w-24"><img src="/img/logo-crema.png" alt="besta" /></a>
     <h1 class="text-5xl font-extrabold tracking-[-.03em]">{title}</h1>
-    <p class="kicker text-crema/60 text-xs">actualizado el 10 de noviembre de 2026</p>
+    <p class="kicker text-crema/60 text-xs">actualizado el 10 de diciembre de 2026</p>
     {body.map((p: string) => <p class="text-lg leading-relaxed text-crema/85">{p}</p>)}
   </main>
 </Base>

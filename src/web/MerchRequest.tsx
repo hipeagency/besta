@@ -10,6 +10,7 @@ import type { Product } from "@/data/types";
 import { Button, Field, Input, Modal, Select, Stepper } from "@/components/ui";
 import { cx, eur } from "@/lib/format";
 import { Icon, Punto } from "@/components/ui/icons";
+import { Captcha, useCaptcha } from "./Captcha";
 
 const tone: Record<Product["color"], string> = {
   senal: "bg-senal text-noche", crema: "bg-crema text-noche", tubo: "bg-tubo text-crema", noche: "bg-marco text-crema",
@@ -85,6 +86,7 @@ function RequestModal({ product, onClose }: { product: Product; onClose: () => v
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const captcha = useCaptcha();
   const v = product.variants.find(x => x.id === variantId);
   const left = Math.max(0, v?.stock ?? 0);
   const encargo = !!v && qty > left;   // no hay (o no hay tantas): se encarga
@@ -100,6 +102,7 @@ function RequestModal({ product, onClose }: { product: Product; onClose: () => v
         const { redirectUrl } = await api.checkoutMerch({
           productId: product.id, variantId, qty, name: String(f.get("name")), email: String(f.get("email")),
           phone: String(f.get("phone") || "") || undefined, note: String(f.get("note") || "") || undefined,
+          captcha: await captcha.token(),
         });
         window.location.href = redirectUrl;   // a Stripe; vuelve con ?compra=merch
         return;
@@ -108,6 +111,7 @@ function RequestModal({ product, onClose }: { product: Product; onClose: () => v
         productId: product.id, variantId, qty, name: String(f.get("name")), email: String(f.get("email")),
         phone: String(f.get("phone") || "") || undefined,
         note: String(f.get("note") || "") || undefined,
+        captcha: await captcha.token(),
       });
       setSent(true);
     } catch (err) { setError((err as Error).message); }
@@ -144,6 +148,7 @@ function RequestModal({ product, onClose }: { product: Product; onClose: () => v
               {left ? `Solo quedan ${left}` : product.variants.some(x => x.label) ? "Esta talla está agotada" : "Está agotado"}. Te lo apuntamos y te avisamos en cuanto llegue. No pagas nada hasta entonces.
             </p>
           )}
+          <Captcha c={captcha} />
           {error && <p role="alert" className="sm:col-span-2 rounded-xl bg-noche text-crema px-4 py-3 text-sm">{error}</p>}
           <Button type="submit" variant="primary" size="lg" block className="sm:col-span-2" disabled={busy || !v}>{busy ? (buy ? "abriendo el pago…" : "enviando…") : buy ? `pagar ${eur(product.priceCents * qty)}` : encargo ? "encargarlo" : "pedirlo"}</Button>
           <p className="sm:col-span-2 text-xs text-noche/65">{buy

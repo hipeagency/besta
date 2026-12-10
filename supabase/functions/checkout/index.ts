@@ -7,6 +7,7 @@
 import { siteUrl } from "../_shared/env.ts";
 import { email, HttpError, json, readJson, serve } from "../_shared/http.ts";
 import { checkoutSession } from "../_shared/payment.ts";
+import { limit, limitIp, verifyCaptcha } from "../_shared/guard.ts";
 import { fulfillFree } from "../_shared/orders.ts";
 import { adminClient, dbError, getRow, patchDoc } from "../_shared/supabase.ts";
 import type { Order, TicketEvent } from "../_shared/types.ts";
@@ -17,6 +18,9 @@ serve(["POST"], async req => {
   if (!eventId || eventId.length > 100) throw new HttpError("Este evento ya no existe.");
 
   const db = adminClient();
+  // Antes de apartar nada: un bot no puede dejar un concierto «agotado» de mentira.
+  await limitIp(db, req, "checkout", 20, 10);
+  await verifyCaptcha(req, body.captcha);
   const evRow = await getRow<TicketEvent>(db, "events", eventId);
   if (!evRow) throw new HttpError("Este evento ya no existe.");
   const ev = evRow.doc;
@@ -33,6 +37,7 @@ serve(["POST"], async req => {
     : [{ typeId: "general", qty: Number(body.qty) }];
   const mail = email(body.email, "Revisa el email: ahí te llegan las entradas.");
   const newsletter = body.newsletter === true;
+  await limit(db, `checkout:email:${mail}`, 8, 60);
 
   // Tipos, fechas, límites y aforo (otra vez, ya con el evento bloqueado) los vigila make_order.
   const { data, error } = await db.rpc("make_order", { ev: eventId, want: items, channel: "online", email: mail, newsletter });

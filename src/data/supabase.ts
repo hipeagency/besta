@@ -122,7 +122,7 @@ export const supabaseApi = {
     const ev = (await publicSite()).events.find(e => e.id === eventId);
     return { free: ev?.free ?? 0, types: ev?.types ?? [] };
   },
-  async checkout(input: { eventId: ID; items: { typeId: ID; qty: number }[]; email: string; newsletter: boolean }): Promise<{ order: Order; redirectUrl: string }> {
+  async checkout(input: { eventId: ID; items: { typeId: ID; qty: number }[]; email: string; newsletter: boolean; captcha?: string }): Promise<{ order: Order; redirectUrl: string }> {
     const { url } = await invoke<{ url: string }>("checkout", input);
     return { order: null as unknown as Order, redirectUrl: url };
   },
@@ -179,16 +179,16 @@ export const supabaseApi = {
   },
 
   // ---------- formularios de la web ----------
-  async submitLead(input: Omit<Lead, "id" | "createdAt" | "status">): Promise<void> { await invoke("public-forms", { type: "lead", ...input }); },
-  async requestMerch(input: Omit<MerchRequest, "id" | "status" | "createdAt" | "moveId">): Promise<void> { await invoke("public-forms", { type: "merch", ...input }); },
+  async submitLead(input: Omit<Lead, "id" | "createdAt" | "status"> & { captcha?: string }): Promise<void> { await invoke("public-forms", { type: "lead", ...input }); },
+  async requestMerch(input: Omit<MerchRequest, "id" | "status" | "createdAt" | "moveId"> & { captcha?: string }): Promise<void> { await invoke("public-forms", { type: "merch", ...input }); },
   /* Devolver una compra online: Stripe devuelve el dinero, se anula y le llega un email. */
   async refundMerch(requestId: ID): Promise<void> { await invoke("merch-actions", { action: "refund", requestId }); },
   /* Comprar merch online: aparta en el servidor y devuelve la URL de pago de Stripe. */
-  async checkoutMerch(input: MerchCheckout): Promise<{ redirectUrl: string }> {
+  async checkoutMerch(input: MerchCheckout & { captcha?: string }): Promise<{ redirectUrl: string }> {
     const { url } = await invoke<{ url: string }>("merch-checkout", { ...input });
     return { redirectUrl: url };
   },
-  async subscribe(input: Omit<Subscriber, "id" | "createdAt">): Promise<void> { await invoke("public-forms", { type: "subscribe", ...input }); },
+  async subscribe(input: Omit<Subscriber, "id" | "createdAt"> & { captcha?: string }): Promise<void> { await invoke("public-forms", { type: "subscribe", ...input }); },
 
   // ---------- contratación ----------
   async quoteFromLead(leadId: ID): Promise<Quote> {

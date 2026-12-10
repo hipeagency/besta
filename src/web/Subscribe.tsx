@@ -6,6 +6,7 @@ import { api } from "@/data/api";
 import type { Topic } from "@/data/types";
 import { cx } from "@/lib/format";
 import { Icon } from "@/components/ui/icons";
+import { Captcha, useCaptcha } from "./Captcha";
 
 const TOPICS: { value: Topic; label: string }[] = [
   { value: "fechas", label: "conciertos nuevos" },
@@ -18,6 +19,7 @@ export function SubscribeForm({ initial = ["fechas", "merch", "lanzamientos"], s
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const captcha = useCaptcha();
   const light = tone === "crema";
 
   if (done) return (
@@ -31,7 +33,7 @@ export function SubscribeForm({ initial = ["fechas", "merch", "lanzamientos"], s
     const f = new FormData(e.currentTarget);
     setError(""); setBusy(true);
     try {
-      await api.subscribe({ email: String(f.get("email")), name: String(f.get("name") || "") || undefined, city: String(f.get("city") || "") || undefined, topics, source });
+      await api.subscribe({ email: String(f.get("email")), name: String(f.get("name") || "") || undefined, city: String(f.get("city") || "") || undefined, topics, source, captcha: await captcha.token() });
       setDone(true);
     } catch (err) { setError((err as Error).message); }
     setBusy(false);
@@ -68,6 +70,7 @@ export function SubscribeForm({ initial = ["fechas", "merch", "lanzamientos"], s
         <input id={`${source}-email`} name="email" type="email" required autoComplete="email" placeholder="tu@email.com" className={cx(field, "flex-[1_1_220px]")} />
         <button type="submit" disabled={busy} className={cx("h-[52px] px-6 rounded-full font-semibold", light ? "bg-senal text-noche" : "bg-crema text-noche")}>{busy ? "…" : "avísame"}</button>
       </div>
+      <Captcha c={captcha} />
       {error && <p role="alert" className="text-sm">{error}</p>}
       <p className={cx("text-xs", light ? "text-noche/65" : "text-crema/55")}>Solo para avisarte de lo que marques. Te das de baja con un clic. <a href="/legal/privacidad/" className="underline">Privacidad</a>.</p>
     </form>

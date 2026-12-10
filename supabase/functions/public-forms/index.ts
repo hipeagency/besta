@@ -4,6 +4,7 @@
    a quien escribe le decimos que ha ido bien. */
 import { notifyBand, sendEmail, upsertNewsletterContact } from "../_shared/brevo.ts";
 import { dateLabel, leadNotification, type MerchInfo, merchNotification, merchReceived } from "../_shared/emails.ts";
+import { limit, limitIp, verifyCaptcha } from "../_shared/guard.ts";
 import { email, HttpError, json, readJson, serve, text } from "../_shared/http.ts";
 import { adminClient, type Admin, getRow, patchDoc } from "../_shared/supabase.ts";
 import { type Gig, type Product, type Topic, TOPICS } from "../_shared/types.ts";
@@ -21,6 +22,8 @@ serve(["POST"], async req => {
   if (typeof body.website === "string" && body.website.trim()) return json(req, { ok: true });
 
   const db = adminClient();
+  await limitIp(db, req, "forms", 15, 10);
+  await verifyCaptcha(req, body.captcha);
   switch (body.type) {
     case "lead": return json(req, await lead(db, body));
     case "merch": return json(req, await merch(db, body));
@@ -41,6 +44,7 @@ async function lead(db: Admin, b: Record<string, unknown>) {
     email: email(b.email, "Revisa el email: ahí te contestamos."),
     message: text(b.message, 4000, "el mensaje") ?? "",
   };
+  await limit(db, `lead:email:${l.email}`, 5, 60);
   const leadId = id("lead-");
   const { error } = await db.from("leads").insert({ id: leadId, doc: { ...l, id: leadId, createdAt: now(), status: "nueva" } });
   if (error) throw error;
@@ -63,6 +67,8 @@ async function merch(db: Admin, b: Record<string, unknown>) {
   if (!prod || !v) throw new HttpError("Esa talla ya no está disponible.");
   const encargo = v.stock < qty;
   const mail = email(b.email, "Revisa el email: ahí te escribimos.");
+  // Este formulario manda un email a la dirección que se escribe: tope por dirección.
+  await limit(db, `merch:email:${mail}`, 3, 60);
 
   // La web ya no pregunta la entrega (se acuerda al confirmar); se acepta por si llega.
   const delivery = b.delivery === "envio" ? "envio" : b.delivery === "concierto" ? "concierto" : undefined;
@@ -103,6 +109,7 @@ async function merch(db: Admin, b: Record<string, unknown>) {
 // ---------- avísame / newsletter ----------
 async function subscribe(db: Admin, b: Record<string, unknown>) {
   const mail = email(b.email);
+  await limit(db, `subscribe:email:${mail}`, 5, 60);
   const topics = Array.isArray(b.topics) ? b.topics.filter((t): t is Topic => TOPICS.includes(t as Topic)) : [];
   if (!topics.length) throw new HttpError("Marca al menos una cosa.");
   const name = text(b.name, 120, "tu nombre");

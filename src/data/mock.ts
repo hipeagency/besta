@@ -176,7 +176,7 @@ export const mockApi = {
   /* Comprador → Stripe Checkout. De verdad: Edge Function que reserva
      plazas con bloqueo en SQL y devuelve la URL de Stripe. De prueba:
      el pago se da por hecho al momento. */
-  async checkout(input: { eventId: ID; items: { typeId: ID; qty: number }[]; email: string; newsletter: boolean }): Promise<{ order: Order; redirectUrl: string }> {
+  async checkout(input: { eventId: ID; items: { typeId: ID; qty: number }[]; email: string; newsletter: boolean; captcha?: string }): Promise<{ order: Order; redirectUrl: string }> {
     const d = load();
     const ev = d.events.find(e => e.id === input.eventId);
     if (!ev) throw new Error("Este evento ya no existe.");
@@ -298,7 +298,7 @@ export const mockApi = {
   // ---------- avísame / newsletter ----------
   /* De verdad: Edge Function → Brevo (contacto + intereses + email de
      confirmación). Si ya estaba, se le suman los intereses nuevos. */
-  async subscribe(input: Omit<Subscriber, "id" | "createdAt">): Promise<void> {
+  async subscribe(input: Omit<Subscriber, "id" | "createdAt"> & { captcha?: string }): Promise<void> {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) throw new Error("Revisa el email.");
     if (!input.topics.length) throw new Error("Marca al menos una cosa.");
     const d = load();
@@ -310,7 +310,7 @@ export const mockApi = {
   },
 
   // ---------- contratación ----------
-  async submitLead(input: Omit<Lead, "id" | "createdAt" | "status">): Promise<void> {
+  async submitLead(input: Omit<Lead, "id" | "createdAt" | "status"> & { captcha?: string }): Promise<void> {
     load().leads.unshift({ ...input, id: uid("lead-"), createdAt: now(), status: "nueva" });
     save();
   },
@@ -401,7 +401,7 @@ export const mockApi = {
 
   /* Web → suite. De verdad: Edge Function + email de «recibido» al
      comprador y aviso a la banda (Brevo). */
-  async requestMerch(input: Omit<MerchRequest, "id" | "status" | "createdAt" | "moveId">): Promise<void> {
+  async requestMerch(input: Omit<MerchRequest, "id" | "status" | "createdAt" | "moveId"> & { captcha?: string }): Promise<void> {
     const d = load();
     const v = d.products.find(p => p.id === input.productId && p.published && !p.archived)?.variants.find(v => v.id === input.variantId);
     if (!v) throw new Error("Esa talla ya no está disponible.");
@@ -413,7 +413,7 @@ export const mockApi = {
 
   /* Comprar online. De verdad: la Edge Function «checkout» aparta, abre
      Stripe y el webhook la marca pagada. De prueba se da por pagada al momento. */
-  async checkoutMerch(input: MerchCheckout): Promise<{ redirectUrl: string }> {
+  async checkoutMerch(input: MerchCheckout & { captcha?: string }): Promise<{ redirectUrl: string }> {
     const d = load();
     const p = d.products.find(p => p.id === input.productId && p.published && !p.archived);
     const v = p?.variants.find(v => v.id === input.variantId);
