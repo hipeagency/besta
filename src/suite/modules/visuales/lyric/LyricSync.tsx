@@ -455,7 +455,7 @@ function Wave({ wave, sync, t, sel, onSeek }: { wave?: Float32Array; sync: Sync;
     const g = c.getContext("2d")!;
     const css = getComputedStyle(c);
     const crema = css.getPropertyValue("--color-crema").trim() || "#F6E6CC";
-    const senal = css.getPropertyValue("--color-senal").trim() || "#E8662C";
+    const senal = css.getPropertyValue("--color-senal").trim() || "#DB7E4E";
     g.clearRect(0, 0, w, h);
     const x = (s: number) => (s / dur) * w;
     // tramos con letra

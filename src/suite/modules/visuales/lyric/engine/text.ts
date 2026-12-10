@@ -5,7 +5,7 @@ import { lineEnd, wordTimes } from "../sync";
 import { SIZES, hash, lineVariant, rng } from "./style";
 
 /* Paleta del vídeo: fija, no depende del tema claro/oscuro de la suite. */
-export const PAL = { noche: "#0F0B08", tubo: "#1C1510", marco: "#241A13", senal: "#E8662C", senalSuave: "#F08A57", crema: "#F6E6CC" };
+export const PAL = { noche: "#0F0B08", tubo: "#1C1510", marco: "#241A13", senal: "#DB7E4E", senalSuave: "#E79A72", crema: "#F6E6CC" };
 
 const FAMILY = {
   jost: (px: number) => `800 ${px}px Jost, system-ui, sans-serif`,

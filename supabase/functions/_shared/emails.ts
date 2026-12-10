@@ -10,7 +10,7 @@ import type { Mail } from "./brevo.ts";
 import { functionsUrl, siteUrl } from "./env.ts";
 import type { Gig, Order, Ticket, TicketEvent } from "./types.ts";
 
-const C = { noche: "#0F0B08", crema: "#F6E6CC", senal: "#E8662C", tenue: "#B9AA94" };
+const C = { noche: "#0F0B08", crema: "#F6E6CC", senal: "#DB7E4E", tenue: "#B9AA94" };
 const FONT = "Jost, Helvetica, Arial, sans-serif";
 const MONO = "'DM Mono', Menlo, Consolas, monospace";
 const CONTACT = "besta@besta.es";

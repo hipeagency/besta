@@ -230,7 +230,7 @@ function EqCurve({ f, e }: { f: StudioFx; e: Engine }) {
     cv.width = w * dpr; cv.height = h * dpr;
     const g = cv.getContext("2d")!; g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const s = getComputedStyle(document.documentElement);
-    const crema = s.getPropertyValue("--color-crema").trim() || "#F6E6CC", senal = s.getPropertyValue("--color-senal").trim() || "#E8662C";
+    const crema = s.getPropertyValue("--color-crema").trim() || "#F6E6CC", senal = s.getPropertyValue("--color-senal").trim() || "#DB7E4E";
     g.clearRect(0, 0, w, h);
     g.strokeStyle = crema; g.globalAlpha = 0.08; g.lineWidth = 1;
     for (const hz of [100, 1000, 10000]) { const x = Math.log(hz / 20) / Math.log(1000) * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }

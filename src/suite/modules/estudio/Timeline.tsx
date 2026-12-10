@@ -421,7 +421,7 @@ function useColors() {
 function readColors() {
   const s = getComputedStyle(document.documentElement);
   const v = (k: string, d: string) => s.getPropertyValue(k).trim() || d;
-  return { senal: v("--color-senal", "#E8662C"), crema: v("--color-crema", "#F6E6CC"), noche: v("--color-noche", "#0F0B08") };
+  return { senal: v("--color-senal", "#DB7E4E"), crema: v("--color-crema", "#F6E6CC"), noche: v("--color-noche", "#0F0B08") };
 }
 function setupCanvas(cv: HTMLCanvasElement, w: number, h: number) {
   const dpr = window.devicePixelRatio || 1;

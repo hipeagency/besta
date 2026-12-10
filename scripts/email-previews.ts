@@ -64,7 +64,7 @@ for (const m of mails) {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 writeFileSync(new URL("index.html", out), `<!doctype html><meta charset="utf-8"><title>emails de besta</title>
 <style>body{font:15px/1.5 system-ui;margin:0;background:#f4efe6;color:#0F0B08}main{max-width:1180px;margin:auto;padding:24px 16px}
-section{margin:0 0 40px}h2{margin:0;font-size:20px}p{margin:4px 0 12px;color:#5b5248}a{color:#E8662C}
+section{margin:0 0 40px}h2{margin:0;font-size:20px}p{margin:4px 0 12px;color:#5b5248}a{color:#DB7E4E}
 iframe{width:100%;height:760px;border:1px solid #d8ccb8;border-radius:12px;background:#0F0B08}</style>
 <main><h1>emails automáticos</h1><p>Generados con <code>pnpm emails</code> a partir de <code>supabase/functions/_shared/emails.ts</code>, con datos de ejemplo.</p>
 ${mails.map(m => `<section><h2>${esc(m.mail.subject)}</h2><p>para: ${esc(m.who)} · cuándo: ${esc(m.when)} · <a href="${m.file}.html">abrir</a> · <a href="${m.file}.txt">texto plano</a></p><iframe src="${m.file}.html" loading="lazy"></iframe></section>`).join("\n")}

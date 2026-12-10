@@ -45,7 +45,7 @@ export default function GigPage() {
         : g.soldOut ? <p className="rounded-2xl bg-crema text-noche p-4 font-semibold">Agotado.</p>
         : g.ticketing === "propia" && eventId ? <a href={`/concierto/${encodeURIComponent(eventId)}/`} className="h-12 rounded-full bg-senal text-noche font-semibold grid place-items-center">entradas</a>
         : g.ticketing === "externa" && g.externalUrl ? <a href={g.externalUrl} target="_blank" rel="noopener" className="h-12 rounded-full bg-senal text-noche font-semibold grid place-items-center">entradas</a>
-        : g.ticketing === "ninguna" ? <p className="rounded-2xl bg-crema/10 p-4 text-center"><span className="font-semibold">Entrada gratuita.</span> No hace falta entrada: ven directamente.</p>
+        : g.ticketing === "ninguna" ? <p className="rounded-2xl bg-crema/10 p-4 text-center"><span className="font-semibold text-senal">Entrada gratuita.</span> No hace falta entrada: ven directamente.</p>
         : <div className="flex flex-col gap-2"><p className="text-2xl font-bold">entradas próximamente</p><p className="text-crema/80">Apúntate y te avisamos cuando salgan.</p><SubscribeForm source="pagina-bolo" initial={["fechas"]} compact /></div>}
       <HomeLink />
     </Shell>

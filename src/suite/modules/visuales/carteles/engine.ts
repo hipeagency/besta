@@ -101,7 +101,7 @@ export interface PosterDesign {
   by?: string;
 }
 
-export const COLORS = { noche: "#0F0B08", tubo: "#1C1510", crema: "#F6E6CC", senal: "#E8662C" };
+export const COLORS = { noche: "#0F0B08", tubo: "#1C1510", crema: "#F6E6CC", senal: "#DB7E4E" };
 const C = COLORS;
 const TONE_BG: Record<Tone, string> = { noche: C.noche, senal: C.senal, crema: C.crema };
 const TONE_FG: Record<Tone, string> = { noche: C.crema, senal: C.noche, crema: C.noche };

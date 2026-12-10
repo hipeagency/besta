@@ -212,7 +212,7 @@ export default function Carteles() {
       ctx.lineWidth = 3 * u; ctx.strokeStyle = COLORS.senal; ctx.setLineDash([12 * u, 8 * u]);
       ctx.strokeRect(b.x - m, b.y - m, b.w + m * 2, b.h + m * 2);
     }
-    ctx.setLineDash([]); ctx.lineWidth = 2 * u; ctx.strokeStyle = "rgba(232,102,44,.9)";
+    ctx.setLineDash([]); ctx.lineWidth = 2 * u; ctx.strokeStyle = "rgba(219,126,78,.9)";
     for (const g of guides) {
       ctx.beginPath();
       if (g.x !== undefined) { ctx.moveTo(g.x, 0); ctx.lineTo(g.x, H); }

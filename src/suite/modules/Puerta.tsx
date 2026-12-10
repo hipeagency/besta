@@ -374,7 +374,7 @@ function Scanner({ ev, gig }: { ev: TicketEvent; gig?: Gig }) {
               <span className="absolute right-0 top-0 size-11 border-r-4 border-t-4 border-senal rounded-tr-[18px]" />
               <span className="absolute left-0 bottom-0 size-11 border-l-4 border-b-4 border-senal rounded-bl-[18px]" />
               <span className="absolute right-0 bottom-0 size-11 border-r-4 border-b-4 border-senal rounded-br-[18px]" />
-              <span className="absolute left-3.5 right-3.5 top-1/2 h-0.5 bg-senal shadow-[0_0_16px_#E8662C] animate-pulse" />
+              <span className="absolute left-3.5 right-3.5 top-1/2 h-0.5 bg-senal shadow-[0_0_16px_#DB7E4E] animate-pulse" />
             </div>
           </div>
         )}

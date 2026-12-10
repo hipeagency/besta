@@ -829,7 +829,7 @@ function drawCropUI(x: CanvasRenderingContext2D, FW: number, FH: number, f: Fram
   x.strokeStyle = "rgba(246,230,204,.45)"; x.lineWidth = lw; x.beginPath();
   for (const t of [1 / 3, 2 / 3]) { x.moveTo(f.x + f.w * t, f.y); x.lineTo(f.x + f.w * t, f.y + f.h); x.moveTo(f.x, f.y + f.h * t); x.lineTo(f.x + f.w, f.y + f.h * t); }
   x.stroke();
-  x.strokeStyle = "#E8662C"; x.lineWidth = lw * 2; x.strokeRect(f.x, f.y, f.w, f.h);
+  x.strokeStyle = "#DB7E4E"; x.lineWidth = lw * 2; x.strokeRect(f.x, f.y, f.w, f.h);
   // tiradores: esquinas en L y marcas en el centro de cada lado
   const L = 16 * k, t = 4 * k; x.fillStyle = "#F6E6CC";
   for (const [cx, cy, sx, sy] of [[f.x, f.y, 1, 1], [f.x + f.w, f.y, -1, 1], [f.x, f.y + f.h, 1, -1], [f.x + f.w, f.y + f.h, -1, -1]]) {

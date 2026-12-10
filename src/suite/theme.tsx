@@ -9,7 +9,7 @@ const ACCENT_KEY = "besta:acento";
 
 /* Colores de acento que se ofrecen en ajustes. El primero es el de la marca («señal»). */
 export const ACCENTS = [
-  { name: "señal", hex: "#E8662C" },
+  { name: "señal", hex: "#DB7E4E" },
   { name: "rojo", hex: "#E5484D" },
   { name: "ámbar", hex: "#F5A524" },
   { name: "lima", hex: "#A8D543" },

@@ -17,7 +17,7 @@ const MIN = 0.5, MAX = 2;
    se fijan aquí los colores del tema oscuro para todo lo de dentro. */
 const STAGE = {
   "--color-noche": "#0F0B08", "--color-tubo": "#1C1510", "--color-crema": "#F6E6CC",
-  "--color-senal": "#E8662C", "--color-senal-suave": "#F08A57", colorScheme: "dark",
+  "--color-senal": "#DB7E4E", "--color-senal-suave": "#E79A72", colorScheme: "dark",
 } as CSSProperties;
 
 export function Directo() {

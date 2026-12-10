@@ -17,8 +17,8 @@
   --color-noche: #0F0B08;   /* fondo */
   --color-tubo: #1C1510;    /* superficies */
   --color-marco: #241A13;   /* marco de las pantallas CRT, nav lateral */
-  --color-senal: #E8662C;   /* acento único */
-  --color-senal-suave: #F08A57; /* texto naranja sobre fondo oscuro */
+  --color-senal: #DB7E4E;   /* acento único */
+  --color-senal-suave: #E79A72; /* texto naranja sobre fondo oscuro */
   --color-crema: #F6E6CC;   /* texto y logo */
   --color-lateral: #140F0B; /* barra lateral de la suite */
   --color-tubo-alto: #241B15; /* superficie al pasar el ratón */
@@ -40,14 +40,14 @@
   --color-lateral: #EFE5D4;
   --color-tubo-alto: #F3E9D9;
   --color-crema: #1A130E;
-  --color-senal: #C04D19;
-  --color-senal-suave: #A8431A;
+  --color-senal: #B4592C;
+  --color-senal-suave: #9C4C25;
   color-scheme: light;
 }
 /* Papel (rider, presupuestos): siempre crema con tinta, sea cual sea el tema. */
 .papel {
   --color-noche: #0F0B08; --color-tubo: #1C1510; --color-crema: #F6E6CC;
-  --color-senal: #E8662C; --color-senal-suave: #F08A57; --color-tubo-alto: #241B15;
+  --color-senal: #DB7E4E; --color-senal-suave: #E79A72; --color-tubo-alto: #241B15;
 }
 :root { color-scheme: dark; }
 /* El logotipo es un PNG crema: en claro se oscurece. */
