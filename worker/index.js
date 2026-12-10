@@ -80,7 +80,7 @@ async function describe(id, env) {
     : "Entradas próximamente.";
   const src = g.poster || (e.image && !e.image.includes("escenario-azul") ? e.image : "");
   return {
-    title: `besta${g.guest ? ` + ${g.guest}` : ""} en ${g.city || e.name}${when ? ` · ${when}` : ""}`,
+    title: `besta${g.acoustic ? " en acústico" : ""}${g.guest ? ` + ${g.guest}` : ""} en ${g.city || e.name}${when ? ` · ${when}` : ""}`,
     description: `${where ? `${where}. ` : ""}${sale}`,
     image: src ? (src.startsWith("http") ? src : `${SITE}${src.startsWith("/") ? "" : "/"}${src}`) : `${SITE}/img/og.jpg`,
     standard: !src,

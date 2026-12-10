@@ -244,6 +244,8 @@ export function NewGig({ open, onClose, gig }: { open: boolean; onClose: () => v
           <Pending label="ciudad" value={f.city} onClear={() => set("city", "")}>{(id, off) => <Input id={id} disabled={off} value={f.city} onChange={e => set("city", e.target.value)} />}</Pending>
           <Pending label="sala o lugar" value={f.venue} onClear={() => set("venue", "")}>{(id, off) => <Input id={id} disabled={off} value={f.venue} onChange={e => set("venue", e.target.value)} placeholder="sala, plaza, teatro…" />}</Pending>
         </div>
+        <Toggle checked={!!f.acoustic} onChange={v => set("acoustic", v || undefined)} className="self-start"
+          label={<span>en acústico <span className="text-crema/60 text-sm">· sale «acústico» en la web, la compra y los emails</span></span>} />
         <Field label="artista invitado (opcional)" hint="Sale en la web, en la compra de entradas, en el enlace y en los emails: «besta + …».">{id =>
           <Input id={id} value={f.guest ?? ""} onChange={e => set("guest", e.target.value || undefined)} placeholder="nombre del artista o grupo" />}</Field>
         <Field label="festival o evento" hint="Si el bolo forma parte de uno.">{id => <Input id={id} value={f.event ?? ""} onChange={e => set("event", e.target.value)} placeholder="Sonorama Ribera, fiestas de…" />}</Field>

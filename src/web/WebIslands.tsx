@@ -18,7 +18,7 @@ import { Icon } from "@/components/ui/icons";
 export interface IslandEvent {
   id: string; name: string; city: string; venue: string; date: string; time: string;
   priceCents: number; maxPerOrder: number; image: string;
-  types?: TicketType[]; notice?: string; docs?: EventDoc[]; address?: string; guest?: string;
+  types?: TicketType[]; notice?: string; docs?: EventDoc[]; address?: string; guest?: string; acoustic?: boolean;
 }
 
 export default function WebIslands({ events }: { events: IslandEvent[] }) {
@@ -177,7 +177,7 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
             <div>
               <p className="font-mono text-[13px] tracking-wider text-senal mb-1.5">{dateLabel(ev.date)} {ev.date.slice(0, 4)} · {ev.time}</p>
               <h2 className="text-[32px] sm:text-[34px] font-bold tracking-[-.02em] leading-none">besta en {ev.city}</h2>
-              {ev.guest && <p className="mt-1 text-lg font-semibold text-senal">+ {ev.guest}</p>}
+              {(ev.acoustic || ev.guest) && <p className="mt-1 text-lg font-semibold text-senal">{[ev.acoustic ? "en acústico" : "", ev.guest ? `+ ${ev.guest}` : ""].filter(Boolean).join(" · ")}</p>}
               <p className="mt-1.5 text-crema/70">{ev.venue}</p>
               {(ev.venue || ev.address) && (
                 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([ev.venue, ev.address, ev.city].filter(Boolean).join(", "))}`}

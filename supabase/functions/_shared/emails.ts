@@ -171,7 +171,7 @@ export function ticketsEmail(ctx: OrderContext): Mail {
       p(`${esc(hi)} tienes ${n === 1 ? "tu entrada" : "tus entradas"}.`),
       card({
         mono: when(gig),
-        title: gig?.guest ? `${name} + ${gig.guest}` : name,
+        title: `${name}${gig?.acoustic ? " (acústico)" : ""}${gig?.guest ? ` + ${gig.guest}` : ""}`,
         sub: where(gig) || undefined,
         extra: `<div style="font-family:${MONO};font-size:13px;padding-top:10px;">${esc(line)} · pedido ${orderNo(order)}</div>`,
       }),
@@ -218,7 +218,7 @@ export function inviteEmail(ctx: InviteContext): Mail {
     body: [
       posterBlock(event, gig),
       p(`Hola, ${esc(first)}: te invitamos a ${esc(name)}. Aquí ${n === 1 ? "tienes tu entrada" : `tienes ${n} entradas`}.`),
-      card({ mono: when(gig), title: gig?.guest ? `${name} + ${gig.guest}` : name, sub: where(gig) || undefined }),
+      card({ mono: when(gig), title: `${name}${gig?.acoustic ? " (acústico)" : ""}${gig?.guest ? ` + ${gig.guest}` : ""}`, sub: where(gig) || undefined }),
       noticeBlock(event, tickets),
       ...tickets.map((t, i) => qrBlock(t, i, n)),
       small("Cada QR vale para una persona y se escanea una sola vez. Enséñalo en la puerta desde el móvil (sube el brillo) o dales el código."),

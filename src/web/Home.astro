@@ -44,7 +44,7 @@ const merchProducts = empty ? [] : db.products.filter(p => p.published && !p.arc
 
 const islandEvents = db.events.map(e => {
   const g = db.gigs.find(x => x.id === e.gigId)!;
-  return { id: e.id, name: e.name, city: g.city, venue: g.venue, address: g.address, guest: g.guest, date: g.date, time: g.time, priceCents: e.priceCents, maxPerOrder: e.maxPerOrder, image: g.poster || e.image || "/img/escenario-azul.jpg", types: e.types, notice: e.notice, docs: e.docs };
+  return { id: e.id, name: e.name, city: g.city, venue: g.venue, address: g.address, guest: g.guest, acoustic: g.acoustic, date: g.date, time: g.time, priceCents: e.priceCents, maxPerOrder: e.maxPerOrder, image: g.poster || e.image || "/img/escenario-azul.jpg", types: e.types, notice: e.notice, docs: e.docs };
 });
 
 /* Lo que aún no se sabe sale «por confirmar». Solo el mes (dateTbc, o en
@@ -215,7 +215,7 @@ const jsonLd = {
             <span class="w-[120px] font-mono text-[15px] tracking-wider">{webDate(g)}</span>
             <div class="flex-[1_1_220px] min-w-0">
               <div class={`text-[28px] sm:text-[30px] font-bold tracking-[-.02em] leading-tight ${past ? "text-crema/70" : ""}`}>{g.city || "ciudad por confirmar"}</div>
-              {g.guest && <div class="text-[15px] text-senal-suave">+ {g.guest}</div>}
+              {(g.acoustic || g.guest) && <div class="text-[15px] text-senal-suave">{[g.acoustic ? "en acústico" : "", g.guest ? `+ ${g.guest}` : ""].filter(Boolean).join(" · ")}</div>}
               <div class="text-[15px] text-crema/70">{place(g)}</div>
             </div>
             {ticketsSoon && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/10 text-crema/80">entradas próximamente</span>}

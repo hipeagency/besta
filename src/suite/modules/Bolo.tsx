@@ -59,6 +59,7 @@ export default function Bolo() {
         <Pill tone={g.status === "confirmado" ? "solid" : "mute"}>{g.status}</Pill>
         <span>{!g.date ? "FECHA POR CONFIRMAR" : g.dateTbc ? `${monthLong(g.date).toUpperCase()} · DÍA POR CONFIRMAR` : `${dateLong(g.date).toUpperCase()}${!isPast(g.date) ? ` · ${d === 0 ? "HOY" : `EN ${d} DÍAS`}` : " · PASADO"}`}{g.date && !g.time ? " · HORA POR CONFIRMAR" : ""}</span>
         {gigSub(g) && <span className="normal-case">· {gigSub(g)}</span>}
+        {g.acoustic && <span className="normal-case">· acústico</span>}
         {g.guest && <span className="normal-case text-senal">· + {g.guest}</span>}
       </span>}
       title={gigTitle(g)}
