@@ -4,12 +4,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/data/api";
-import type { TicketType, Topic } from "@/data/types";
+import type { EventDoc, TicketType, Topic } from "@/data/types";
 import { eventTypes, onlineClosedReason, onlineOpen } from "@/data/tickets";
 import { SubscribeForm } from "./Subscribe";
 import { radioAudio } from "./content";
 import Cookies from "./Cookies";
 import { Captcha, useCaptcha } from "./Captcha";
+import { EventNotice } from "./EventNotice";
 import { Button, Field, Input, Modal, Stepper, Textarea, ToastProvider } from "@/components/ui";
 import { cx, dateLabel, eur } from "@/lib/format";
 import { Icon } from "@/components/ui/icons";
@@ -17,7 +18,7 @@ import { Icon } from "@/components/ui/icons";
 export interface IslandEvent {
   id: string; name: string; city: string; venue: string; date: string; time: string;
   priceCents: number; maxPerOrder: number; image: string;
-  types?: TicketType[];
+  types?: TicketType[]; notice?: string; docs?: EventDoc[];
 }
 
 export default function WebIslands({ events }: { events: IslandEvent[] }) {
@@ -88,9 +89,11 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
   const [step, setStep] = useState<"form" | "paying">("form");
   const [error, setError] = useState("");
   const captcha = useCaptcha();
+  // Lo de la web compilada mientras llega lo de ahora (se puede haber cambiado después).
+  const [info, setInfo] = useState<{ notice?: string; docs?: EventDoc[] }>({ notice: ev.notice, docs: ev.docs });
 
   useEffect(() => {
-    api.publicTickets(ev.id).then(r => { setLeft(r.free); if (r.types.length) setTypes(r.types); }).catch(() => setLeft(null)).finally(() => setLoaded(true));
+    api.publicTickets(ev.id).then(r => { setLeft(r.free); if (r.types.length) setTypes(r.types); setInfo({ notice: r.notice, docs: r.docs }); }).catch(() => setLeft(null)).finally(() => setLoaded(true));
   }, [ev.id]);
 
   useEffect(() => {
@@ -173,12 +176,15 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
                           : t.free != null && t.free <= 30 ? ` · quedan ${t.free}` : ""}
                       </div>
                       {t.note && <div className="text-[13px] text-crema/60 mt-0.5">{t.note}</div>}
+                      {t.notice && <div className="text-[13px] text-senal mt-0.5 whitespace-pre-line">{t.notice}</div>}
                     </div>
                     {!off && <Stepper value={Math.min(qty[t.id] ?? 0, maxFor(t))} onChange={n => setQty(q => ({ ...q, [t.id]: n }))} min={0} max={maxFor(t)} />}
                   </li>
                 );
               })}
             </ul>
+
+            <EventNotice notice={info.notice} docs={info.docs} />
 
             <Field label="Email — aquí te llegan las entradas">
               {id => <Input id={id} type="email" required autoComplete="email" inputMode="email" placeholder="tu@email.com" value={email} onChange={e => setEmail(e.target.value)} className="h-[52px] bg-noche" />}

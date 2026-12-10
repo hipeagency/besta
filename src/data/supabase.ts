@@ -14,7 +14,7 @@ import { uid } from "./mock";
 import { coverage, heldOf, onlineGuard } from "@/suite/modules/merch/shared";
 import type {
   ID, Order, Ticket, ScanResult, Quote, Lead, Gig, Song, MerchMove, MerchRequest, MerchCheckout, PayMethod,
-  Subscriber, Member, Product, TicketEvent, TicketType, NewsInput, NewsStats, NewsCampaign, NewsContact, NewsAdd, Topic,
+  Subscriber, Member, Product, TicketEvent, TicketType, EventDoc, NewsInput, NewsStats, NewsCampaign, NewsContact, NewsAdd, Topic,
 } from "./types";
 
 const URL_ = import.meta.env.PUBLIC_SUPABASE_URL as string;
@@ -118,9 +118,9 @@ export const supabaseApi = {
   },
 
   // ---------- entradas ----------
-  async publicTickets(eventId: ID): Promise<{ free: number; types: (TicketType & { free: number })[] }> {
+  async publicTickets(eventId: ID): Promise<{ free: number; types: (TicketType & { free: number })[]; notice?: string; docs?: EventDoc[] }> {
     const ev = (await publicSite()).events.find(e => e.id === eventId);
-    return { free: ev?.free ?? 0, types: ev?.types ?? [] };
+    return { free: ev?.free ?? 0, types: ev?.types ?? [], notice: ev?.notice, docs: ev?.docs };
   },
   async checkout(input: { eventId: ID; items: { typeId: ID; qty: number }[]; email: string; newsletter: boolean; captcha?: string }): Promise<{ order: Order; redirectUrl: string }> {
     const { url } = await invoke<{ url: string }>("checkout", input);

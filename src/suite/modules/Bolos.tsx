@@ -9,6 +9,7 @@ import type { Contact, Gig, Ticketing, TicketEvent } from "@/data/types";
 import { Button, Empty, Field, IconButton, Input, Pill, Progress, Segmented, Select, Sheet, Toggle, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { MoneyInput } from "./presupuestos/money";
+import { UploadButton } from "@/suite/UploadButton";
 import { cx, dayNum, daysUntil, gigSub, gigTitle, mon, monthLong } from "@/lib/format";
 
 /* En la web: oculto, por desvelar (teaser con lo desvelado; internamente «secreto») o público. */
@@ -266,6 +267,16 @@ export function NewGig({ open, onClose, gig }: { open: boolean; onClose: () => v
             )}</Field>
           </div>
           <Field label="trato">{id => <Input id={id} value={f.deal ?? ""} placeholder="caché fijo + taquilla propia, 70/30 de puerta…" onChange={e => set("deal", e.target.value)} />}</Field>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-3 pt-2 border-t border-crema/10">
+          <legend className="pt-3 font-semibold">cartel</legend>
+          {f.poster && <img src={f.poster} alt="" className="w-full max-h-72 object-contain rounded-xl bg-noche" />}
+          <div className="flex gap-2 items-end">
+            <Field label="cartel o post del concierto" hint="Sale como foto en el aviso a la lista y en el email de las entradas." className="flex-1">{id =>
+              <Input id={id} value={f.poster ?? ""} onChange={e => set("poster", e.target.value || undefined)} placeholder="sube una imagen o pega un enlace" className="font-mono text-sm" />}</Field>
+            <UploadButton accept="image/*" label={f.poster ? "cambiar" : "subir"} onFile={async file => set("poster", await api.uploadFile("web", file))} />
+          </div>
         </fieldset>
 
         <fieldset className="flex flex-col gap-3 pt-2 border-t border-crema/10">

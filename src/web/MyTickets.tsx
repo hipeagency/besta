@@ -5,7 +5,8 @@ import { api } from "@/data/api";
 import type { Order, Ticket, TicketEvent, Gig } from "@/data/types";
 import { QR } from "@/components/ui/QR";
 import { cx, dateLabel, eur } from "@/lib/format";
-import { orderItems, ticketTypeName, typeOf } from "@/data/tickets";
+import { eventTypes, orderItems, ticketTypeName, typeOf } from "@/data/tickets";
+import { EventNotice } from "./EventNotice";
 
 type Data = { order: Order; tickets: Ticket[]; ev?: TicketEvent; gig?: Gig };
 
@@ -86,6 +87,11 @@ export default function MyTickets() {
               <span className="font-mono">{eur(orderItems(order).find(x => x.typeId === typeOf(t))?.unitCents ?? ev?.priceCents ?? 0)}</span>
             </div>
           </div>
+        )}
+
+        {order.status !== "devuelto" && ev && (
+          <EventNotice notice={ev.notice} docs={ev.docs}
+            typeNotices={eventTypes(ev).filter(x => x.notice && tickets.some(tk => typeOf(tk) === x.id)).map(x => ({ name: x.name, notice: x.notice! }))} />
         )}
 
         <div className="flex gap-2">

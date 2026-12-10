@@ -115,6 +115,43 @@ function qrBlock(t: Ticket, i: number, n: number) {
 
 const textFooter = `\n—\nbesta · ¿dudas? responde a este email o escríbenos a ${CONTACT}`;
 
+/* Rutas de la web («/img/…») a URL completa: en un email no hay web alrededor. */
+const absUrl = (u: string) => (/^https?:\/\//.test(u) ? u : `${siteUrl()}${u.startsWith("/") ? "" : "/"}${u}`);
+
+/* El cartel del concierto arriba del todo (el del bolo; si no, el del evento si no es la foto de siempre). */
+function posterBlock(event?: TicketEvent, gig?: Gig): string {
+  const src = gig?.poster || (event?.image && !event.image.includes("escenario-azul") ? event.image : "");
+  if (!src) return "";
+  return `<tr><td style="padding:0 8px 18px;"><img src="${esc(absUrl(src))}" width="544" alt="" style="display:block;width:100%;max-width:544px;height:auto;border:0;border-radius:18px;"></td></tr>`;
+}
+
+/* Avisos de la sala (del concierto y de los tipos que lleva el pedido) y documentos para descargar. */
+function noticeParts(event: TicketEvent | undefined, tickets: Ticket[]) {
+  const ids = new Set(tickets.map(t => t.typeId ?? "general"));
+  const typeNotices = (event?.types ?? []).filter(t => t.notice && ids.has(t.id)).map(t => ({ name: t.name, notice: t.notice! }));
+  return { notice: event?.notice, typeNotices, docs: event?.docs ?? [] };
+}
+
+function noticeBlock(event: TicketEvent | undefined, tickets: Ticket[]): string {
+  const { notice, typeNotices, docs } = noticeParts(event, tickets);
+  if (!notice && !typeNotices.length && !docs.length) return "";
+  const para = (h: string) => `<div style="font-size:15px;line-height:1.5;padding-top:6px;">${h}</div>`;
+  return `<tr><td style="padding:0 8px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:2px solid ${C.senal};border-radius:18px;">
+<tr><td style="padding:18px 22px;font-family:${FONT};color:${C.crema};">
+<div style="font-family:${MONO};font-size:12px;letter-spacing:1px;color:${C.senal};font-weight:600;">AVISO DE LA SALA</div>
+${notice ? para(esc(notice).replace(/\n/g, "<br>")) : ""}
+${typeNotices.map(t => para(`<b>${esc(t.name)}:</b> ${esc(t.notice).replace(/\n/g, "<br>")}`)).join("\n")}
+${docs.map(d => para(`<a href="${esc(absUrl(d.url))}" style="color:${C.senal};font-weight:600;">↓ ${esc(d.name)}</a>`)).join("\n")}
+</td></tr></table></td></tr>`;
+}
+
+function noticeText(event: TicketEvent | undefined, tickets: Ticket[]): string[] {
+  const { notice, typeNotices, docs } = noticeParts(event, tickets);
+  if (!notice && !typeNotices.length && !docs.length) return [];
+  return ["", "AVISO DE LA SALA", ...(notice ? [notice] : []), ...typeNotices.map(t => `${t.name}: ${t.notice}`), ...docs.map(d => `${d.name}: ${absUrl(d.url)}`)];
+}
+
 // ---------- entradas ----------
 export function ticketsEmail(ctx: OrderContext): Mail {
   const { order, event, gig } = ctx;
@@ -130,6 +167,7 @@ export function ticketsEmail(ctx: OrderContext): Mail {
     preheader: `${n === 1 ? "tu entrada" : `tus ${n} entradas`} para ${name} · pedido ${orderNo(order)}`,
     headline: "nos vemos en primera fila.",
     body: [
+      posterBlock(event, gig),
       p(`${esc(hi)} tienes ${n === 1 ? "tu entrada" : "tus entradas"}.`),
       card({
         mono: when(gig),
@@ -137,6 +175,7 @@ export function ticketsEmail(ctx: OrderContext): Mail {
         sub: where(gig) || undefined,
         extra: `<div style="font-family:${MONO};font-size:13px;padding-top:10px;">${esc(line)} · pedido ${orderNo(order)}</div>`,
       }),
+      noticeBlock(event, tickets),
       button(link, "ver mis entradas"),
       ...tickets.map((t, i) => qrBlock(t, i, tickets.length)),
       small("Cada QR vale para una persona y se escanea una sola vez. Sube el brillo del móvil en la puerta."),
@@ -150,6 +189,7 @@ export function ticketsEmail(ctx: OrderContext): Mail {
     `${hi} tienes ${n === 1 ? "tu entrada" : "tus entradas"}.`,
     "",
     when(gig), name, where(gig), line, `pedido ${orderNo(order)}`,
+    ...noticeText(event, tickets),
     "",
     `ver mis entradas (con los QR): ${link}`,
     "",
@@ -176,8 +216,10 @@ export function inviteEmail(ctx: InviteContext): Mail {
     preheader: `${what} para ${name}`,
     headline: "estás invitado.",
     body: [
+      posterBlock(event, gig),
       p(`Hola, ${esc(first)}: te invitamos a ${esc(name)}. Aquí ${n === 1 ? "tienes tu entrada" : `tienes ${n} entradas`}.`),
       card({ mono: when(gig), title: name, sub: where(gig) || undefined }),
+      noticeBlock(event, tickets),
       ...tickets.map((t, i) => qrBlock(t, i, n)),
       small("Cada QR vale para una persona y se escanea una sola vez. Enséñalo en la puerta desde el móvil (sube el brillo) o dales el código."),
       gig ? small(`<a href="${esc(mapsUrl(gig))}" style="color:${C.senal};">cómo llegar</a>`) : "",
@@ -189,6 +231,7 @@ export function inviteEmail(ctx: InviteContext): Mail {
     `Hola, ${first}: te invitamos a ${name}.`,
     "",
     when(gig), name, where(gig),
+    ...noticeText(event, tickets),
     "",
     ...tickets.map((t, i) => `entrada ${i + 1} de ${n}: ${t.code}`),
     "",

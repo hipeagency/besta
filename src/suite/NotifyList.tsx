@@ -9,6 +9,7 @@ import { dateLong, dateShort, eur, gigTitle, monthLong } from "@/lib/format";
 import { Button, Field, Input, Modal, Textarea, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { useMe } from "./session";
+import { UploadButton } from "./UploadButton";
 
 export const TOPIC_LABEL: Record<Topic, string> = { fechas: "conciertos", merch: "merch", lanzamientos: "canciones nuevas" };
 
@@ -22,7 +23,7 @@ export function gigDraft(g: Gig, ev?: TicketEvent): NewsInput {
   if (t) return {
     topic: "fechas", subject: `besta prepara algo${city ? ` en ${city}` : ""}`, title: city ? `algo se cuece en ${city}` : "concierto nuevo a la vista",
     body: [`Tenemos concierto nuevo${date ? ` en ${date}` : ""} y aún no lo podemos contar todo.`, "Te avisaremos antes que a nadie cuando lo desvelemos."].join("\n\n"),
-    ctaLabel: "ver en la web", ctaUrl: "https://besta.es/#directo", image: "/img/escenario-azul.jpg",
+    ctaLabel: "ver en la web", ctaUrl: "https://besta.es/#directo", image: g.poster || "/img/escenario-azul.jpg",
   };
   const own = g.ticketing === "propia" && ev;
   return {
@@ -31,7 +32,7 @@ export function gigDraft(g: Gig, ev?: TicketEvent): NewsInput {
       own ? "Las entradas ya están a la venta en besta.es: te llegan al momento con tu QR." : g.externalUrl ? "Entradas e info en el enlace de abajo." : "Te esperamos."].join("\n\n"),
     ctaLabel: own ? "comprar entradas" : g.externalUrl ? "entradas e info" : "ver en la web",
     ctaUrl: own ? "https://besta.es/#directo" : g.externalUrl || "https://besta.es/#directo",
-    image: ev?.image || "/img/escenario-azul.jpg",
+    image: g.poster || ev?.image || "/img/escenario-azul.jpg",
   };
 }
 
@@ -112,7 +113,11 @@ export function NotifyList({ draft, onClose }: { draft: NewsInput; onClose: () =
           <Field label="botón">{id => <Input id={id} value={d.ctaLabel ?? ""} maxLength={40} onChange={e => set("ctaLabel", e.target.value)} />}</Field>
           <Field label="enlace del botón">{id => <Input id={id} value={d.ctaUrl ?? ""} onChange={e => set("ctaUrl", e.target.value)} />}</Field>
         </div>
-        <Field label="imagen (opcional)" hint="https://… o una de la web, como /img/escenario-azul.jpg">{id => <Input id={id} value={d.image ?? ""} onChange={e => set("image", e.target.value)} />}</Field>
+        {d.image && <img src={d.image} alt="" className="w-full max-h-60 object-contain rounded-xl bg-noche" />}
+        <div className="flex gap-2 items-end">
+          <Field label="imagen (opcional)" hint="El cartel o post, o una de la web como /img/escenario-azul.jpg" className="flex-1">{id => <Input id={id} value={d.image ?? ""} onChange={e => set("image", e.target.value)} />}</Field>
+          <UploadButton accept="image/*" label="subir" done="Imagen subida" onFile={async file => set("image", await api.uploadFile("web", file))} />
+        </div>
         <div className="flex flex-wrap gap-2 pt-1">
           <Button onClick={() => run("prueba")} disabled={!!busy || !me.email}>{busy === "prueba" ? "enviando…" : "mandarme una prueba"}</Button>
           {!confirm

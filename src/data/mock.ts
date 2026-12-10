@@ -8,7 +8,7 @@ import { createSeed, type DB } from "./seed";
 import { buildItems, eventTypes, takenByType, typeLeft } from "./tickets";
 import { coverage, heldOf, onlineGuard } from "@/suite/modules/merch/shared";
 import type {
-  ID, Order, Ticket, TicketType, DoorMethod, ScanResult, Quote, Lead, Gig, Song, MerchMove, MerchRequest, MerchCheckout, PayMethod, Subscriber, Member, Product, TicketEvent, NewsInput, NewsStats, NewsCampaign, NewsContact, NewsAdd, Topic,
+  ID, Order, Ticket, TicketType, EventDoc, DoorMethod, ScanResult, Quote, Lead, Gig, Song, MerchMove, MerchRequest, MerchCheckout, PayMethod, Subscriber, Member, Product, TicketEvent, NewsInput, NewsStats, NewsCampaign, NewsContact, NewsAdd, Topic,
 } from "./types";
 
 export type Collection = keyof DB;
@@ -163,14 +163,14 @@ export const mockApi = {
 
   // ---------- entradas ----------
   /* Tipos a la venta online con lo que queda de cada uno (lo de la web). */
-  async publicTickets(eventId: ID): Promise<{ free: number; types: (TicketType & { free: number })[] }> {
+  async publicTickets(eventId: ID): Promise<{ free: number; types: (TicketType & { free: number })[]; notice?: string; docs?: EventDoc[] }> {
     const d = load();
     const ev = d.events.find(e => e.id === eventId);
     if (!ev) return { free: 0, types: [] };
     const free = await mockApi.availability(eventId);
     const taken = takenByType(ev.id, d.orders, d.tickets);
     const types = eventTypes(ev).filter(t => t.active && t.channel !== "puerta").map(t => ({ ...t, free: typeLeft(t, taken, free) }));
-    return tick({ free, types });
+    return tick({ free, types, notice: ev.notice, docs: ev.docs });
   },
 
   /* Comprador → Stripe Checkout. De verdad: Edge Function que reserva

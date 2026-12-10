@@ -8,13 +8,14 @@ import { useMe } from "@/suite/session";
 import { useAction, useCollection } from "@/data/hooks";
 import { api } from "@/data/api";
 import { eventStats } from "@/data/selectors";
-import type { Order, Ticket, TicketEvent } from "@/data/types";
+import type { EventDoc, Order, Ticket, TicketEvent } from "@/data/types";
 import { Button, Card, CardTitle, Dot, Empty, Field, Input, Pill, Segmented, Sheet, Stat, Stepper, Table, Textarea, Toggle, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { QR } from "@/components/ui/QR";
 import { ago, cx, dateLabel, eur, eur0, gigWhen, hhmm, maskEmail } from "@/lib/format";
 import { ConfirmButton, downloadCSV, fromLocalInput, kindLabel, orderNo, orderState, orderWho, ticketState, toLocalInput } from "./entradas/shared";
 import { TicketTypes } from "./entradas/TicketTypes";
+import { UploadButton } from "@/suite/UploadButton";
 import { itemsLabel, orderItems } from "@/data/tickets";
 
 type Tab = "pedidos" | "asistentes" | "invitaciones";
@@ -534,6 +535,7 @@ function Settings({ ev, minCapacity }: { ev: TicketEvent; minCapacity: number })
   const init = () => ({
     name: ev.name, bizum: ev.bizumPhone ?? "", capacity: String(ev.capacity),
     maxPerOrder: ev.maxPerOrder, salesEnd: toLocalInput(ev.salesEnd), description: ev.description, image: ev.image ?? "",
+    notice: ev.notice ?? "", docs: ev.docs ?? [] as EventDoc[],
   });
   const [f, setF] = useState(init);
   // si el evento cambia de verdad (otra pestaña), recargamos el formulario; por
@@ -549,6 +551,7 @@ function Settings({ ev, minCapacity }: { ev: TicketEvent; minCapacity: number })
     await save.run({
       name: f.name.trim() || ev.name, capacity, maxPerOrder: f.maxPerOrder, bizumPhone: f.bizum.trim() || undefined,
       salesEnd: fromLocalInput(f.salesEnd), description: f.description, image: f.image.trim() || undefined,
+      notice: f.notice.trim() || undefined, docs: f.docs.length ? f.docs : undefined,
     });
     toast("Evento guardado", "ok");
   }
@@ -558,7 +561,10 @@ function Settings({ ev, minCapacity }: { ev: TicketEvent; minCapacity: number })
       <CardTitle>evento</CardTitle>
       <form onSubmit={submit} className="flex flex-col gap-3.5">
         {f.image && <img src={f.image} alt="" className="w-full aspect-[16/9] object-cover rounded-xl bg-noche" />}
-        <Field label="imagen (ruta o url)">{id => <Input id={id} value={f.image} onChange={e => set("image", e.target.value)} placeholder="/img/escenario-azul.jpg" className="font-mono text-sm" />}</Field>
+        <div className="flex gap-2 items-end">
+          <Field label="cartel o imagen" className="flex-1">{id => <Input id={id} value={f.image} onChange={e => set("image", e.target.value)} placeholder="/img/escenario-azul.jpg" className="font-mono text-sm" />}</Field>
+          <UploadButton accept="image/*" label="subir cartel" onFile={async file => set("image", await api.uploadFile("web", file))} />
+        </div>
         <Field label="nombre">{id => <Input id={id} value={f.name} onChange={e => set("name", e.target.value)} />}</Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Bizum de taquilla">{id => <Input id={id} type="tel" inputMode="tel" value={f.bizum} onChange={e => set("bizum", e.target.value)} placeholder="600 000 000" className="font-mono" />}</Field>
@@ -571,6 +577,20 @@ function Settings({ ev, minCapacity }: { ev: TicketEvent; minCapacity: number })
         <Field label="fin de la venta online" hint="Vacío: hasta agotar o hasta que la cerréis.">{id =>
           <Input id={id} type="datetime-local" value={f.salesEnd} onChange={e => set("salesEnd", e.target.value)} className="font-mono" />}</Field>
         <Field label="descripción">{id => <Textarea id={id} rows={3} value={f.description} onChange={e => set("description", e.target.value)} />}</Field>
+        <Field label="aviso de la sala (opcional)" hint="Para todo el concierto. Sale al comprar, en el email de las entradas y en «mis entradas». Los avisos de un solo tipo (menores…) van en el tipo.">{id =>
+          <Textarea id={id} rows={3} value={f.notice} onChange={e => set("notice", e.target.value)} placeholder="Menores de 16 años solo acompañados de madre, padre o tutor, con la autorización firmada. Se pedirá DNI en la puerta." />}</Field>
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] text-crema/75">documentos para descargar</span>
+          {f.docs.map((d, i) => (
+            <div key={d.url} className="flex gap-2 items-center">
+              <Input aria-label="nombre del documento" value={d.name} onChange={e => set("docs", f.docs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} className="flex-1" />
+              <a href={d.url} target="_blank" rel="noopener" className="text-sm underline text-crema/70">ver</a>
+              <Button type="button" variant="ghost" onClick={() => set("docs", f.docs.filter((_, j) => j !== i))} aria-label={`Quitar ${d.name}`}><Icon name="basura" size={16} /></Button>
+            </div>
+          ))}
+          <UploadButton accept=".pdf,image/*,.doc,.docx" label="subir documento" onFile={async file => set("docs", [...f.docs, { name: file.name.replace(/\.[^.]+$/, ""), url: await api.uploadFile("web", file) }])} />
+          <p className="text-xs text-crema/55">Autorización de menores, normas de la sala… Son públicos: los puede abrir cualquiera con el enlace. Van en el email de las entradas.</p>
+        </div>
         <Button type="submit" variant="primary" disabled={save.pending}>guardar</Button>
       </form>
     </Card>
@@ -618,3 +638,4 @@ function RemoveEvent({ ev, orders, tickets }: { ev: TicketEvent; orders: Order[]
     </Card>
   );
 }
+

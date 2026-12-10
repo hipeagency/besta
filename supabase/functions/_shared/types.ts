@@ -57,7 +57,9 @@ export interface TicketEvent {
   maxPerOrder: number;
   salesEnabled: boolean;
   salesEnd?: string;
-  types?: { id: string; name: string; priceCents: number; channel: "online" | "puerta" | "ambos"; active: boolean }[];
+  types?: { id: string; name: string; priceCents: number; channel: "online" | "puerta" | "ambos"; active: boolean; notice?: string }[];
+  notice?: string;                          // aviso de la sala para todo el concierto
+  docs?: { name: string; url: string }[];   // archivos para descargar (autorización de menores…)
 }
 
 export interface Gig {
@@ -72,6 +74,7 @@ export interface Gig {
   published: boolean;
   ticketing: "propia" | "externa" | "ninguna";
   externalUrl?: string;
+  poster?: string;         // cartel o post del concierto
   schedule: unknown[];
   contacts: unknown[];
   checklist: Record<string, boolean>;

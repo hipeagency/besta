@@ -7,7 +7,7 @@ import { useAction } from "@/data/hooks";
 import { api, uid } from "@/data/api";
 import { eventTypes, fromPrice, onlineClosedReason, priceLabel } from "@/data/tickets";
 import type { SaleChannel, TicketEvent, TicketType } from "@/data/types";
-import { Button, Card, CardTitle, Field, Input, Pill, Segmented, Sheet, Toggle, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, Field, Input, Pill, Segmented, Sheet, Textarea, Toggle, useToast } from "@/components/ui";
 import { cx, eur } from "@/lib/format";
 import { ConfirmButton, fromLocalInput, toLocalInput } from "./shared";
 
@@ -81,7 +81,7 @@ function TypeSheet({ t, isNew, sold, names, busy, onClose, onSave, onDelete }: {
     name: t.name, price: isNew || t.priceCents ? (t.priceCents / 100).toFixed(2).replace(".", ",") : "0",
     free: !isNew && t.priceCents === 0, channel: t.channel,
     limit: t.limit != null ? String(t.limit) : "", start: toLocalInput(t.salesStart), end: toLocalInput(t.salesEnd),
-    note: t.note ?? "", active: t.active,
+    note: t.note ?? "", notice: t.notice ?? "", active: t.active,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(x => ({ ...x, [k]: v }));
 
@@ -104,6 +104,7 @@ function TypeSheet({ t, isNew, sold, names, busy, onClose, onSave, onDelete }: {
       ...(salesStart ? { salesStart } : {}),
       ...(salesEnd ? { salesEnd } : {}),
       ...(f.note.trim() ? { note: f.note.trim() } : {}),
+      ...(f.notice.trim() ? { notice: f.notice.trim() } : {}),
     });
   }
 
@@ -137,6 +138,8 @@ function TypeSheet({ t, isNew, sold, names, busy, onClose, onSave, onDelete }: {
         {f.channel !== "puerta" && <p className="-mt-2 text-xs text-crema/55">Vacío: mientras la venta del evento esté abierta. Las fechas no cuentan en taquilla.</p>}
 
         <Field label="nota en la web (opcional)">{id => <Input id={id} value={f.note} onChange={e => set("note", e.target.value)} placeholder="hasta el 1 de diciembre · incluye consumición" />}</Field>
+        <Field label="aviso para quien la compra (opcional)" hint="Sale en la web al comprar y en el email de las entradas.">{id =>
+          <Textarea id={id} rows={2} value={f.notice} onChange={e => set("notice", e.target.value)} placeholder="Menores de 16: con un adulto y la autorización firmada (descárgala abajo)." />}</Field>
 
         <Toggle checked={f.active} onChange={v => set("active", v)} label={f.active ? "a la venta" : "pausada (no se vende; lo vendido vale)"} />
 

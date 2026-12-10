@@ -18,9 +18,11 @@ const e = await import("../supabase/functions/_shared/emails.ts");
 const gig = {
   id: "bcn-2026-12-12", date: "2026-12-12", time: "22:00", doors: "21:00", city: "Barcelona", venue: "Sala Upload",
   address: "Av. Francesc Ferrer i Guàrdia, 13", status: "confirmado", published: true, ticketing: "propia",
-  schedule: [], contacts: [], checklist: {},
+  schedule: [], contacts: [], checklist: {}, poster: "/img/directo/03.jpg",
 } as any;
-const event = { id: "ev1", gigId: gig.id, name: "besta en Barcelona", description: "", priceCents: 1200, capacity: 300, maxPerOrder: 6, salesEnabled: true } as any;
+const event = { id: "ev1", gigId: gig.id, name: "besta en Barcelona", description: "", priceCents: 1200, capacity: 300, maxPerOrder: 6, salesEnabled: true,
+  notice: "Menores de 16 años solo acompañados de madre, padre o tutor legal, con la autorización firmada. En la puerta se pide DNI.",
+  docs: [{ name: "Autorización de menores (Sala Upload)", url: "/docs/autorizacion-menores.pdf" }] } as any;
 const order = {
   id: "ord1", number: 42, eventId: event.id, email: "irene@ejemplo.com", name: "Irene Puig", qty: 2, amountCents: 2400,
   status: "pagado", newsletter: true, createdAt: "2026-10-29T18:00:00.000Z", token: "tok-ejemplo",

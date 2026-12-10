@@ -70,6 +70,7 @@ export interface Gig {
   tasks?: Task[];          // tareas solo de este bolo
   bandsintownId?: string;  // si existe en Bandsintown (de ahí lo coge Spotify)
   soldOut?: boolean;       // cartel de sold out en la web; al marcarlo se cierra la venta propia
+  poster?: string;         // cartel o post del concierto (bucket web): foto de los emails del bolo
 }
 
 // ---------- entradas ----------
@@ -86,7 +87,11 @@ export interface TicketType {
   salesEnd?: ISODateTime;
   active: boolean;         // apagado: no se vende, pero lo vendido sigue valiendo
   note?: string;           // una línea en la web: «hasta el 1 de diciembre»
+  notice?: string;         // aviso de la sala para quien lleva esta entrada (web y email): «menores: con autorización firmada»
 }
+
+/* Un archivo para descargar (autorización de menores, normas de la sala…). */
+export interface EventDoc { name: string; url: string }
 
 export interface TicketEvent {
   id: ID;
@@ -100,6 +105,8 @@ export interface TicketEvent {
   salesEnabled: boolean;   // venta online abierta (la taquilla no depende de esto)
   salesEnd?: ISODateTime;
   types?: TicketType[];    // sin tipos: una sola «general» a priceCents
+  notice?: string;         // aviso de la sala para todo el concierto (web, email y «mis entradas»)
+  docs?: EventDoc[];       // archivos para descargar (bucket web, públicos)
   bizumPhone?: string;     // a qué número se hace el Bizum en la taquilla
 }
 
