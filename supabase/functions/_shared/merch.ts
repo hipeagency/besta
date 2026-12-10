@@ -7,6 +7,7 @@
    Solo se cobra lo que hay: lo agotado se encarga por public-forms, sin pagar. */
 import { notifyBand, sendEmail } from "./brevo.ts";
 import { type MerchInfo, merchNotification, merchReceived, merchRefundEmail } from "./emails.ts";
+import { merchMailWithPdf } from "./pdf.ts";
 import { optEnv, siteUrl } from "./env.ts";
 import { email, HttpError, text } from "./http.ts";
 import { stripe } from "./stripe.ts";
@@ -133,7 +134,7 @@ async function sendPaidOnce(db: Admin, r: MerchRequest, buyerName?: string) {
   try {
     const info = await infoOf(db, r, buyerName);
     await Promise.all([
-      sendEmail({ email: r.email, name: info.name }, merchReceived(info), { tags: ["merch", "pagado"] }),
+      sendEmail({ email: r.email, name: info.name }, await merchMailWithPdf(merchReceived(info), { ...info, date: r.paidAt ?? r.createdAt }), { tags: ["merch", "pagado"] }),
       notifyBand(merchNotification(info), { email: r.email, name: info.name }, ["merch"]),
     ]);
   } catch (e) {

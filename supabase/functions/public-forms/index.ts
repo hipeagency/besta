@@ -5,6 +5,7 @@
 import { notifyBand, sendEmail, upsertNewsletterContact } from "../_shared/brevo.ts";
 import { dateLabel, leadNotification, type MerchInfo, merchNotification, merchReceived } from "../_shared/emails.ts";
 import { limit, limitIp, verifyCaptcha } from "../_shared/guard.ts";
+import { merchMailWithPdf } from "../_shared/pdf.ts";
 import { email, HttpError, json, readJson, serve, text } from "../_shared/http.ts";
 import { adminClient, type Admin, getRow, patchDoc } from "../_shared/supabase.ts";
 import { type Gig, type Product, type Topic, TOPICS } from "../_shared/types.ts";
@@ -100,7 +101,7 @@ async function merch(db: Admin, b: Record<string, unknown>) {
     gigLabel: gig ? `${dateLabel(gig.date)} · ${gig.venue} · ${gig.city}` : undefined,
   };
   await Promise.all([
-    quietly("merch: email al cliente", sendEmail({ email: r.email, name: r.name }, merchReceived(info), { tags: ["merch"] })),
+    quietly("merch: email al cliente", merchMailWithPdf(merchReceived(info), { ...info, date: now() }).then(m => sendEmail({ email: r.email, name: r.name }, m, { tags: ["merch"] }))),
     quietly("merch: aviso a la banda", notifyBand(merchNotification(info), { email: r.email, name: r.name }, ["merch"])),
   ]);
   return { ok: true };

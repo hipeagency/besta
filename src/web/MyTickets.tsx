@@ -37,6 +37,10 @@ export default function MyTickets() {
 
   const { order, tickets, ev, gig } = data;
   const t = tickets[i];
+  // PDF con una página por entrada (función order-pdf): para guardarlo o imprimirlo.
+  const token = params?.get("pedido");
+  const fnBase = import.meta.env.PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
+  const pdfUrl = token && fnBase ? `${fnBase}/functions/v1/order-pdf?pedido=${encodeURIComponent(token)}` : "";
   const mapsUrl = gig ? `https://www.google.com/maps/search/${encodeURIComponent(`${gig.venue} ${gig.address ?? ""} ${gig.city}`)}` : "#";
 
   return (
@@ -95,7 +99,9 @@ export default function MyTickets() {
         )}
 
         <div className="flex gap-2">
-          <button type="button" onClick={() => window.print()} className="flex-1 h-12 rounded-full border-[1.5px] border-crema/30">guardar / imprimir</button>
+          {order.status === "pagado" && pdfUrl
+            ? <a href={pdfUrl} download className="flex-1 h-12 rounded-full border-[1.5px] border-crema/30 grid place-items-center">descargar PDF</a>
+            : <button type="button" onClick={() => window.print()} className="flex-1 h-12 rounded-full border-[1.5px] border-crema/30">guardar / imprimir</button>}
           <a href={mapsUrl} target="_blank" rel="noopener" className="flex-1 h-12 rounded-full border-[1.5px] border-crema/30 grid place-items-center">cómo llegar</a>
         </div>
         <p className="text-center text-[13px] text-crema/65">Cada QR vale para una persona y se escanea una sola vez. Sube el brillo en la puerta.</p>

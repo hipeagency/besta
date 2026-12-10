@@ -424,6 +424,9 @@ verify_jwt = false
 [functions.ticket-qr]
 verify_jwt = false
 
+[functions.order-pdf]
+verify_jwt = false
+
 [functions.public-forms]
 verify_jwt = false
 

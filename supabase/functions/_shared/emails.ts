@@ -126,7 +126,7 @@ function posterBlock(event?: TicketEvent, gig?: Gig): string {
 }
 
 /* Avisos de la sala (del concierto y de los tipos que lleva el pedido) y documentos para descargar. */
-function noticeParts(event: TicketEvent | undefined, tickets: Ticket[]) {
+export function noticeParts(event: TicketEvent | undefined, tickets: Ticket[]) {
   const ids = new Set(tickets.map(t => t.typeId ?? "general"));
   const typeNotices = (event?.types ?? []).filter(t => t.notice && ids.has(t.id)).map(t => ({ name: t.name, notice: t.notice! }));
   return { notice: event?.notice, typeNotices, docs: event?.docs ?? [] };
@@ -318,7 +318,7 @@ export interface MerchInfo {
 
 const deliveryLabel = (m: MerchInfo) =>
   m.delivery === "envio" ? `envío${m.address ? ": " + m.address : ""}` : m.delivery === "concierto" ? `recoger en concierto${m.gigLabel ? ": " + m.gigLabel : ""}` : undefined;
-const merchNext = (m: MerchInfo) =>
+export const merchNext = (m: MerchInfo) =>
   m.paid ? "Ya está pagado y te lo guardamos. En breve nos ponemos en contacto contigo para darte más info y acordar cómo te lo damos: en un concierto o por envío. El recibo te llega aparte, de Stripe."
   : m.encargo ? "Ahora mismo no nos queda. Te lo apuntamos y te escribimos en cuanto llegue para acordar cómo te lo damos. No pagas nada hasta entonces."
   : m.delivery === "envio" ? "Te diremos cómo pagar y cuándo sale el envío."

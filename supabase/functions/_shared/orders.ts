@@ -2,6 +2,8 @@
    cargar un pedido con su concierto y mandar sus emails una sola vez. */
 import { sendEmail, upsertNewsletterContact } from "./brevo.ts";
 import { inviteEmail, type OrderContext, refundEmail, ticketsEmail } from "./emails.ts";
+import { ticketsMailWithPdf } from "./pdf.ts";
+import type { Mail } from "./brevo.ts";
 import { type Admin, getRow, patchDoc } from "./supabase.ts";
 import type { Gig, Order, Ticket, TicketEvent } from "./types.ts";
 
@@ -29,7 +31,7 @@ export async function loadOrderContext(db: Admin, orderId: string): Promise<Orde
    (de Stripe o del cron) lo vuelva a intentar. */
 export async function sendOnce(
   db: Admin, orderId: string, field: "emailSentAt" | "refundEmailAt" | "reminderSentAt" | "thanksSentAt",
-  build: (ctx: OrderContext) => { subject: string; html: string; text: string },
+  build: (ctx: OrderContext) => Mail | Promise<Mail>,
   tag: string,
 ): Promise<boolean> {
   const claimed = await patchDoc(db, "orders", orderId, { [field]: new Date().toISOString() }, field);
@@ -38,7 +40,7 @@ export async function sendOnce(
     const ctx = await loadOrderContext(db, orderId);
     // Taquilla en efectivo o Bizum: no hay a quién escribir (la marca se queda: ya está atendido).
     if (!ctx || !ctx.order.email) return false;
-    await sendEmail({ email: ctx.order.email, name: ctx.order.name }, build(ctx), { tags: [tag] });
+    await sendEmail({ email: ctx.order.email, name: ctx.order.name }, await build(ctx), { tags: [tag] });
     return true;
   } catch (e) {
     await patchDoc(db, "orders", orderId, { [field]: null }).catch(() => {});
@@ -46,7 +48,10 @@ export async function sendOnce(
   }
 }
 
-export const sendTicketsOnce = (db: Admin, orderId: string) => sendOnce(db, orderId, "emailSentAt", ticketsEmail, "entradas");
+/* El email de las entradas, con el PDF adjunto (una página por entrada). */
+export const ticketsMail = (ctx: OrderContext) => ticketsMailWithPdf(ticketsEmail(ctx), ctx);
+
+export const sendTicketsOnce = (db: Admin, orderId: string) => sendOnce(db, orderId, "emailSentAt", ticketsMail, "entradas");
 
 /* Stripe dice «pagado» (webhook, o la taquilla preguntando): emite las
    entradas y apunta el pago. Las de la web salen por email; las de
@@ -93,7 +98,7 @@ export async function fulfillFree(db: Admin, orderId: string) {
 export async function resendTickets(db: Admin, orderId: string) {
   const ctx = await loadOrderContext(db, orderId);
   if (!ctx) throw new Error("not-found");
-  await sendEmail({ email: ctx.order.email, name: ctx.order.name }, ticketsEmail(ctx), { tags: ["entradas", "reenvio"] });
+  await sendEmail({ email: ctx.order.email, name: ctx.order.name }, await ticketsMail(ctx), { tags: ["entradas", "reenvio"] });
   await patchDoc(db, "orders", orderId, { emailSentAt: ctx.order.emailSentAt ?? new Date().toISOString(), resentAt: new Date().toISOString() });
 }
 
@@ -142,7 +147,8 @@ export async function sendInvites(db: Admin, codes: string[], to: { email: strin
   const event = ev ? { ...ev.doc, id: ev.id } : undefined;
   const gigRow = event?.gigId ? await getRow<Gig>(db, "gigs", event.gigId) : null;
   const holder = to.name || tickets[0].holder || "";
-  await sendEmail({ email: to.email, name: holder || undefined }, inviteEmail({ holder, tickets, event, gig: gigRow ? { ...gigRow.doc, id: gigRow.id } : undefined }), { tags: ["invitacion"] });
+  const ctx = { holder, tickets, event, gig: gigRow ? { ...gigRow.doc, id: gigRow.id } : undefined };
+  await sendEmail({ email: to.email, name: holder || undefined }, await ticketsMailWithPdf(inviteEmail(ctx), ctx), { tags: ["invitacion"] });
   const at = new Date().toISOString();
   await Promise.all(tickets.map(t => patchDoc(db, "tickets", t.code, { email: to.email, sentAt: at })));
   return tickets.length;

@@ -3,7 +3,14 @@ import { env, list, optEnv, siteUrl } from "./env.ts";
 
 const API = "https://api.brevo.com/v3";
 
-export interface Mail { subject: string; html: string; text: string }
+export interface Mail { subject: string; html: string; text: string; attachments?: { name: string; content: Uint8Array }[] }
+
+/* Brevo quiere los adjuntos en base64 (por trozos: btoa no traga MB de golpe). */
+function base64(b: Uint8Array) {
+  let s = "";
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 export interface Person { email: string; name?: string }
 
 async function brevo(method: string, path: string, body?: unknown): Promise<Response> {
@@ -30,6 +37,7 @@ export async function sendEmail(to: Person | Person[], mail: Mail, opts: { reply
     subject: mail.subject,
     htmlContent: mail.html,
     textContent: mail.text,
+    attachment: mail.attachments?.length ? mail.attachments.map(a => ({ name: a.name, content: base64(a.content) })) : undefined,
     tags: opts.tags,
   });
   await check(res, "envío de email");
