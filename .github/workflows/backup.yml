@@ -1,0 +1,98 @@
+name: Copia de seguridad de Supabase
+
+# El plan gratuito de Supabase no guarda copias. Esto saca cada noche todos
+# los datos (tablas de besta y public, usuarios y la lista de archivos) con
+# la API de gestión, los CIFRA con BACKUP_PASSPHRASE (el repo es público) y
+# los deja como artefacto del run durante 90 días (el máximo de GitHub).
+# La del día 1 de cada mes (y las lanzadas a mano) se guarda además para
+# siempre en la release «copias-de-seguridad» del repo.
+#
+# No incluye los archivos en sí (audios, recibos, carteles): solo su lista.
+# La estructura de las tablas está en supabase/migrations (rama v2).
+#
+# Restaurar (o solo mirar) una copia:
+#   1. GitHub → Actions → «Copia de seguridad de Supabase» → un run → Artifacts → descargar
+#      (las mensuales: Releases → copias-de-seguridad)
+#   2. gpg --decrypt besta-AAAA-MM-DD.json.gz.gpg | gunzip > copia.json
+#      (pide la contraseña de BACKUP_PASSPHRASE)
+#   3. copia.json: { "tablas": { "besta.orders": [filas…], … }, "usuarios": […], "archivos": […] }
+#
+# Secretos del repo: SUPABASE_ACCESS_TOKEN (ya está) y BACKUP_PASSPHRASE.
+on:
+  schedule:
+    - cron: "40 2 * * *"      # 03:40 en España
+  workflow_dispatch:
+
+permissions:
+  contents: write   # para subir la copia mensual a la release
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: vjydiddybwutbcfigtie
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Sin contraseña no se guarda nada en claro
+        if: env.BACKUP_PASSPHRASE == ''
+        run: echo "Falta el secreto BACKUP_PASSPHRASE" && exit 1
+
+      - name: Sacar los datos
+        run: |
+          python3 - <<'PY'
+          import gzip, json, os, sys, urllib.error, urllib.request
+          P = os.environ["SUPABASE_PROJECT_REF"]
+          def q(sql):
+              r = urllib.request.Request(f"https://api.supabase.com/v1/projects/{P}/database/query",
+                  data=json.dumps({"query": sql}).encode(), method="POST",
+                  headers={"Authorization": "Bearer " + os.environ["SUPABASE_ACCESS_TOKEN"],
+                           "content-type": "application/json", "user-agent": "curl/8.7.1"})
+              with urllib.request.urlopen(r, timeout=120) as resp:
+                  return json.loads(resp.read() or b"null")
+          tablas = q("select table_schema s, table_name n from information_schema.tables "
+                     "where table_type = 'BASE TABLE' and table_schema in ('besta', 'public') order by 1, 2")
+          out, fallos = {"tablas": {}}, []
+          for t in tablas:
+              k = f'{t["s"]}.{t["n"]}'
+              try:
+                  out["tablas"][k] = q(f'select coalesce(json_agg(x), \'[]\'::json) as rows from "{t["s"]}"."{t["n"]}" x')[0]["rows"]
+                  print(f"✓ {k}: {len(out['tablas'][k])} filas")
+              except Exception as e:
+                  fallos.append(k); print(f"✗ {k}: {e}")
+          out["usuarios"] = q("select id, email, raw_user_meta_data, created_at, last_sign_in_at from auth.users order by created_at")
+          out["archivos"] = q("select bucket_id, name, metadata->>'size' as size, created_at from storage.objects order by bucket_id, name")
+          print(f"✓ {len(out['usuarios'])} usuarios, {len(out['archivos'])} archivos (solo la lista)")
+          with gzip.open("copia.json.gz", "wt", encoding="utf-8") as f:
+              json.dump(out, f, ensure_ascii=False)
+          if fallos: sys.exit(f"Fallaron: {', '.join(fallos)}")
+          PY
+
+      - name: Cifrar
+        run: |
+          name="besta-$(date -u +%F).json.gz.gpg"
+          gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 0 -o "$name" copia.json.gz <<< "$BACKUP_PASSPHRASE"
+          rm copia.json.gz
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          ls -l "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Copia mensual (para siempre)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && [ "$(date -u +%d)" != "01" ]; then echo "No es día 1: solo la diaria"; exit 0; fi
+          gh release view copias-de-seguridad -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create copias-de-seguridad -R "$GITHUB_REPOSITORY" --title "Copias de seguridad (cifradas)" \
+                 --notes "Copias mensuales cifradas de Supabase. Para abrirlas hace falta la contraseña BACKUP_PASSPHRASE. Ver .github/workflows/backup.yml." --latest=false
+          gh release upload copias-de-seguridad "$NAME" -R "$GITHUB_REPOSITORY" --clobber
