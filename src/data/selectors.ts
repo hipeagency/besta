@@ -64,28 +64,13 @@ export interface CheckItem { key: string; name: string; done: boolean; auto: boo
 
 /* Tareas a mano de todos los bolos mientras la banda no cambie la lista
    (ajustes «checklist»). merch y furgo conservan su clave de siempre. */
-export const DEFAULT_TASKS: Task[] = [
-  { key: "merch", name: "stock de merch revisado" },
-  { key: "furgo", name: "furgo reservada" },
-  { key: "backline", name: "backline confirmado" },
-  { key: "horarios", name: "horarios de prueba y show confirmados" },
-  { key: "alojamiento", name: "alojamiento y dietas" },
-  { key: "factura", name: "factura enviada" },
-];
+/** Sin tareas por defecto: la checklist empieza a 0 y se añaden las que hagan falta. */
+export const DEFAULT_TASKS: Task[] = [];
 export const commonTasks = (settings: Settings[]) => settings.find(s => s.id === "checklist")?.tasks ?? DEFAULT_TASKS;
 
-/** Lo que se marca solo + las tareas comunes + las de este bolo. */
+/** Las tareas comunes + las de este bolo. Nada por defecto: empieza a 0. */
 export function gigChecklist(g: Gig, d: Pick<DB, "quotes" | "riders" | "events" | "setlists" | "settings">): CheckItem[] {
-  const quote = d.quotes.find(q => q.id === g.quoteId);
-  const riderSent = d.riders.some(r => r.sentTo.some(s => s.gigId === g.id));
-  const ev = d.events.find(e => e.gigId === g.id);
-  const sl = d.setlists.find(s => s.id === g.setlistId || s.gigId === g.id);
-  const items: CheckItem[] = [
-    { key: "presupuesto", name: "presupuesto aceptado", done: quote?.status === "aceptado", auto: true },
-    { key: "rider", name: "rider enviado", done: riderSent, auto: true },
-  ];
-  if (g.ticketing === "propia") items.push({ key: "entradas", name: "entradas a la venta", done: !!ev?.salesEnabled, auto: true });
-  items.push({ key: "setlist", name: "setlist cerrado", done: !!sl?.closed, auto: true });
+  const items: CheckItem[] = [];
   for (const t of commonTasks(d.settings)) items.push({ ...t, done: !!g.checklist[t.key], auto: false });
   for (const t of g.tasks ?? []) items.push({ ...t, done: !!g.checklist[t.key], auto: false, own: true });
   return items;

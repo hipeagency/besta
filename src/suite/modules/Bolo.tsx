@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Page } from "@/suite/Shell";
 import { useAction, useCollection } from "@/data/hooks";
 import { api, uid } from "@/data/api";
-import { type CheckItem, DEFAULT_TASKS, commonTasks, eventStats, gigChecklist, setlistMinutes, upcomingGigs } from "@/data/selectors";
+import { type CheckItem, commonTasks, eventStats, gigChecklist, setlistMinutes, upcomingGigs } from "@/data/selectors";
 import type { Gig, Settings, Task, TicketEvent } from "@/data/types";
 import { Button, Card, CardTitle, Empty, IconButton, Input, Pill, Progress, Segmented, Select, Sheet, Stat, Textarea, Toggle, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
@@ -409,10 +409,11 @@ function Checklist({ g, items, settings, onChange, onGo }: { g: Gig; items: Chec
   return (
     <section className="rounded-[20px] bg-crema text-noche p-5 flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">checklist <span className="font-mono text-sm text-noche/60">{done}/{items.length}</span></h2>
+        <h2 className="font-semibold">checklist {items.length > 0 && <span className="font-mono text-sm text-noche/60">{done}/{items.length}</span>}</h2>
         <button type="button" onClick={() => setEditing(true)} className="text-xs text-noche/65 underline hover:text-noche">editar comunes</button>
       </div>
-      <div className="h-1.5 rounded-full bg-noche/12 mb-1" role="progressbar" aria-valuenow={Math.round((done / Math.max(1, items.length)) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Preparado">
+      {items.length === 0 && <p className="text-sm text-noche/60">Sin tareas. Añade las que haga falta.</p>}
+      <div className={cx("h-1.5 rounded-full bg-noche/12 mb-1", !items.length && "hidden")} role="progressbar" aria-valuenow={Math.round((done / Math.max(1, items.length)) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Preparado">
         <div className="h-full rounded-full bg-noche transition-all" style={{ width: `${(done / Math.max(1, items.length)) * 100}%` }} />
       </div>
       {items.map(c => (
@@ -453,7 +454,7 @@ export function CommonTasks({ settings, onClose, onCancel }: { settings: Setting
       <Button variant="primary" block disabled={save.pending} onClick={async () => { await save.run(tasks); onClose(); }}>guardar</Button>
     }>
       <div className="flex flex-col gap-3 pt-1">
-        <p className="text-sm text-crema/70">Salen en la checklist de todos los bolos. Lo automático (presupuesto, rider, entradas, setlist) va aparte.</p>
+        <p className="text-sm text-crema/70">Salen en la checklist de todos los bolos. Para una sola, añádela en el bolo.</p>
         <ul className="flex flex-col gap-2">
           {tasks.map((t, i) => (
             <li key={t.key} className="flex items-center gap-2">
@@ -466,7 +467,6 @@ export function CommonTasks({ settings, onClose, onCancel }: { settings: Setting
           <Input value={name} onChange={e => setName(e.target.value)} placeholder="nueva tarea común" aria-label="Nueva tarea común" />
           <Button type="submit" size="sm" disabled={!name.trim()}>añadir</Button>
         </form>
-        <Button size="sm" variant="quiet" className="self-start" onClick={() => setTasks(DEFAULT_TASKS)}>volver a las de por defecto</Button>
       </div>
     </Sheet>
   );
