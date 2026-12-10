@@ -8,7 +8,7 @@ import { createSeed, type DB } from "./seed";
 import { buildItems, eventTypes, stockLevel, takenByType, typeLeft, type Stock } from "./tickets";
 import { coverage, heldOf, onlineGuard } from "@/suite/modules/merch/shared";
 import type {
-  ID, Order, Ticket, TicketType, EventDoc, DoorMethod, ScanResult, Quote, Lead, Gig, Song, MerchMove, MerchRequest, MerchCheckout, PayMethod, Subscriber, Member, Product, TicketEvent, NewsInput, NewsStats, NewsCampaign, NewsContact, NewsAdd, Topic,
+  ID, Order, Ticket, TicketType, EventDoc, PublicEvent, DoorMethod, ScanResult, Quote, Lead, Gig, Song, MerchMove, MerchRequest, MerchCheckout, PayMethod, Subscriber, Member, Product, TicketEvent, NewsInput, NewsStats, NewsCampaign, NewsContact, NewsAdd, Topic,
 } from "./types";
 
 export type Collection = keyof DB;
@@ -172,6 +172,24 @@ export const mockApi = {
     const types = eventTypes(ev).filter(t => t.active && t.channel !== "puerta")
       .map(t => ({ ...t, stock: stockLevel(typeLeft(t, taken, free), t.limit ?? ev.capacity) }));
     return tick({ stock: stockLevel(free, ev.capacity), selling: false, types, notice: ev.notice, docs: ev.docs });
+  },
+
+  /* El enlace del concierto (como besta.public_event). */
+  async publicEvent(eventId: ID): Promise<PublicEvent | null> {
+    const d = load();
+    const ev = d.events.find(e => e.id === eventId);
+    const g = ev && d.gigs.find(x => x.id === ev.gigId);
+    if (!ev || !g) return null;
+    if (g.status === "cancelado") return { state: "cancelado" };
+    const opensAt = eventTypes(ev).filter(t => t.active && t.channel !== "puerta" && t.salesStart && Date.parse(t.salesStart) > Date.now())
+      .map(t => t.salesStart!).sort()[0];
+    const listed = g.published && !g.teaser;
+    if (!listed && !g.privateSale) return { state: "proximamente", hidden: true, opensAt: ev.salesEnabled ? opensAt : undefined };
+    const t = await mockApi.publicTickets(eventId);
+    return {
+      state: ev.salesEnabled ? "venta" : "proximamente", private: !listed, opensAt, gig: g,
+      event: { ...ev, stock: t.stock, selling: t.selling, types: t.types },
+    };
   },
 
   /* Comprador → Stripe Checkout. De verdad: Edge Function que reserva

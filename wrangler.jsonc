@@ -1,11 +1,21 @@
-// Despliegue en Cloudflare Workers (sitio estático).
-// La web se genera en dist/ con `pnpm build`; public/_redirects
+// Despliegue en Cloudflare Workers.
+// La web se genera en dist/ con `pnpm build` y se sirve tal cual; public/_redirects
 // hace que cualquier /suite/* sirva la app de la suite.
+// worker/index.js solo entra en /concierto/*: el enlace de compra de cada
+// concierto, con la vista previa (título, cartel) de ese bolo.
 {
   "name": "besta",
   "compatibility_date": "2026-10-01",
+  "main": "worker/index.js",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/concierto/*"]
+  },
+  // Públicos (van también en la web): la URL de la API y la clave anon.
+  "vars": {
+    "SUPABASE_URL": "https://vjydiddybwutbcfigtie.supabase.co",
+    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqeWRpZGR5Ynd1dGJjZmlndGllIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcxMjgxMDYsImV4cCI6MjA5MjcwNDEwNn0.0SHKjvATs4dyOPo1zKaq3CyG1mbgU5qb4I1vkNw5-V0"
   }
 }

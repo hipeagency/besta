@@ -47,8 +47,9 @@ export default function WebIslands({ events }: { events: IslandEvent[] }) {
     // El id no cambia aunque se editen precios o tipos: se puede dar a la sala antes.
     const want = url.searchParams.get("entradas");
     if (want) {
+      // Si no está en la web (venta privada, aún sin publicar…), su página dice qué pasa.
       if (events.some(e => e.id === want)) setEventId(want);
-      else document.getElementById("directo")?.scrollIntoView();
+      else location.replace(`/concierto/${encodeURIComponent(want)}/`);
     }
     // Vuelta del email de doble confirmación de Brevo (?suscrito=1).
     if (url.searchParams.has("suscrito")) {
@@ -85,7 +86,7 @@ export default function WebIslands({ events }: { events: IslandEvent[] }) {
 // ---------- compra ----------
 type WebType = TicketType & { stock?: Stock };
 
-function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void }) {
+export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void }) {
   // Lo del build mientras llega lo de ahora (precios, límites y lo que queda).
   const [types, setTypes] = useState<WebType[]>(() => eventTypes(ev).filter(t => t.active && t.channel !== "puerta"));
   // Nunca cuántas quedan: solo si está agotado, si quedan pocas y si se vende rápido.

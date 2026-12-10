@@ -11,6 +11,7 @@ import { Button, Card, CardTitle, Empty, IconButton, Input, Pill, Progress, Segm
 import { Icon } from "@/components/ui/icons";
 import { NewGig, WEB_OPTIONS, applySoldOut, webMode, webPatch, type WebMode } from "./Bolos";
 import { NotifyButton, gigDraft } from "@/suite/NotifyList";
+import { fromLocalInput, toLocalInput } from "./entradas/shared";
 import { BuyLink, buyLink } from "@/suite/BuyLink";
 import { cx, dateLong, dateShort, daysUntil, eur, gigSub, gigTitle, gigWhen, isPast, monthLong } from "@/lib/format";
 
@@ -77,6 +78,7 @@ export default function Bolo() {
       <p className="-mt-3 text-crema/70">{g.venue}{g.address ? ` · ${g.address}` : ""}{g.capacity ? ` · aforo ${g.capacity}` : ""}</p>
 
       {g.published && g.teaser && <Teaser g={g} onChange={p => patch.run(p)} />}
+      {!(g.published && !g.teaser) && g.status !== "cancelado" && <RevealAt g={g} onChange={p => patch.run(p)} />}
 
       {/* otros bolos */}
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
@@ -191,6 +193,7 @@ function Schedule({ g, onChange }: { g: Gig; onChange: (s: Gig["schedule"]) => v
 
 function TicketsTab({ g, ev }: { g: Gig; ev?: TicketEvent }) {
   const nav = useNavigate();
+  const privateSale = useAction((on: boolean) => api.update("gigs", g.id, { privateSale: on || undefined }));
   const { data: orders } = useCollection("orders");
   const { data: tickets } = useCollection("tickets");
   const create = useAction(async () => {
@@ -210,7 +213,11 @@ function TicketsTab({ g, ev }: { g: Gig; ev?: TicketEvent }) {
         <Stat label="ingresos" value={eur(s.gross)} sub={`neto ≈ ${eur(s.net)}`} />
         <Stat label="dentro" value={s.inside} />
       </div>
-      <BuyLink eventId={ev.id} className="mb-4" />
+      <BuyLink eventId={ev.id} gig={g} className="mb-2" />
+      {!(g.published && !g.teaser) && (
+        <Toggle className="mb-4" checked={!!g.privateSale} onChange={on => privateSale.run(on)}
+          label={<span>venta privada <span className="text-crema/60 text-sm">· se compra con el enlace aunque el bolo no salga en la web</span></span>} />
+      )}
       {g.soldOut && <p className="mb-4 text-sm"><Pill tone="senal">sold out</Pill> <span className="text-crema/70">En la web sale el cartel y no se venden más.</span></p>}
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => nav(`/entradas/${ev.id}`)}>gestionar entradas</Button>
@@ -460,5 +467,30 @@ export function CommonTasks({ settings, onClose, onCancel }: { settings: Setting
         <Button size="sm" variant="quiet" className="self-start" onClick={() => setTasks(DEFAULT_TASKS)}>volver a las de por defecto</Button>
       </div>
     </Sheet>
+  );
+}
+
+/* Desvelar solo a una hora: el bolo pasa a «en la web» (publicado y sin
+   secreto). Lo hace el servidor cada 5 minutos, aunque nadie tenga la suite abierta. */
+function RevealAt({ g, onChange }: { g: Gig; onChange: (p: Partial<Gig>) => void }) {
+  const toast = useToast();
+  const [v, setV] = useState(toLocalInput(g.revealAt));
+  return (
+    <Card className="mb-4">
+      <CardTitle>desvelar solo</CardTitle>
+      {g.revealAt
+        ? <p className="text-sm mb-3">Se desvela el <b>{new Date(g.revealAt).toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</b>: pasa a «en la web» con todo (fecha, ciudad y sala) y la web se recompila sola.</p>
+        : <p className="text-sm text-crema/70 mb-3">Pon día y hora y el bolo pasará solo a «en la web». Si no, se desvela a mano con «en la web».</p>}
+      <div className="flex flex-wrap gap-2 items-center">
+        <Input type="datetime-local" aria-label="Cuándo se desvela" value={v} onChange={e => setV(e.target.value)} className="font-mono max-w-[240px]" />
+        <Button size="sm" variant="primary" disabled={!v} onClick={() => {
+          const at = fromLocalInput(v)!;
+          if (Date.parse(at) <= Date.now()) { toast("Esa hora ya ha pasado", "error"); return; }
+          onChange({ revealAt: at });
+          toast("Programado. Se desvela solo a esa hora (con hasta 5 min de margen).", "ok");
+        }}>programar</Button>
+        {g.revealAt && <Button size="sm" onClick={() => { onChange({ revealAt: undefined }); setV(""); toast("Quitada la hora: se desvela a mano", "ok"); }}>quitar</Button>}
+      </div>
+    </Card>
   );
 }

@@ -8,7 +8,7 @@ import { useMe } from "@/suite/session";
 import { useAction, useCollection } from "@/data/hooks";
 import { api } from "@/data/api";
 import { eventStats } from "@/data/selectors";
-import type { EventDoc, Order, Ticket, TicketEvent } from "@/data/types";
+import type { EventDoc, Gig, Order, Ticket, TicketEvent } from "@/data/types";
 import { Button, Card, CardTitle, Dot, Empty, Field, Input, Pill, Segmented, Sheet, Stat, Stepper, Table, Textarea, Toggle, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { QR } from "@/components/ui/QR";
@@ -70,7 +70,7 @@ export default function EntradasEvento() {
         </div>
         <div className="flex-[1_1_300px] min-w-0 flex flex-col gap-4">
           <TicketTypes ev={ev} sold={Object.fromEntries(s.byType.map(b => [b.type.id, b.sold]))} />
-          <Settings ev={ev} minCapacity={s.sold + s.invites + s.pending} />
+          <Settings ev={ev} gig={g} minCapacity={s.sold + s.invites + s.pending} />
           <RemoveEvent ev={ev} orders={s.orders} tickets={s.tickets} />
           <Card>
             <CardTitle>emails automáticos</CardTitle>
@@ -530,7 +530,7 @@ function Invites({ ev, tickets }: { ev: TicketEvent; tickets: Ticket[] }) {
 }
 
 // ---------- ajustes ----------
-function Settings({ ev, minCapacity }: { ev: TicketEvent; minCapacity: number }) {
+function Settings({ ev, gig: g, minCapacity }: { ev: TicketEvent; gig?: Gig; minCapacity: number }) {
   const toast = useToast();
   const save = useAction((p: Partial<TicketEvent>) => api.update("events", ev.id, p));
   const init = () => ({
@@ -560,7 +560,7 @@ function Settings({ ev, minCapacity }: { ev: TicketEvent; minCapacity: number })
   return (
     <Card>
       <CardTitle>evento</CardTitle>
-      <BuyLink eventId={ev.id} className="mb-4" />
+      <BuyLink eventId={ev.id} gig={g} className="mb-4" />
       <form onSubmit={submit} className="flex flex-col gap-3.5">
         {f.image && <img src={f.image} alt="" className="w-full aspect-[16/9] object-cover rounded-xl bg-noche" />}
         <div className="flex gap-2 items-end">

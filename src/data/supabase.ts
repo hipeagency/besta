@@ -15,7 +15,7 @@ import type { Stock } from "./tickets";
 import { coverage, heldOf, onlineGuard } from "@/suite/modules/merch/shared";
 import type {
   ID, Order, Ticket, ScanResult, Quote, Lead, Gig, Song, MerchMove, MerchRequest, MerchCheckout, PayMethod,
-  Subscriber, Member, Product, TicketEvent, TicketType, EventDoc, NewsInput, NewsStats, NewsCampaign, NewsContact, NewsAdd, Topic,
+  Subscriber, Member, Product, TicketEvent, TicketType, EventDoc, PublicEvent, NewsInput, NewsStats, NewsCampaign, NewsContact, NewsAdd, Topic,
 } from "./types";
 
 const URL_ = import.meta.env.PUBLIC_SUPABASE_URL as string;
@@ -121,8 +121,15 @@ export const supabaseApi = {
 
   // ---------- entradas ----------
   async publicTickets(eventId: ID): Promise<{ stock: Stock; selling: boolean; types: (TicketType & { stock: Stock })[]; notice?: string; docs?: EventDoc[] }> {
-    const ev = (await publicSite()).events.find(e => e.id === eventId);
+    // Del enlace del concierto (vale también para la venta privada, que no sale en public_site).
+    const p = await supabaseApi.publicEvent(eventId);
+    const ev = p && "event" in p ? p.event : undefined;
     return { stock: ev?.stock ?? "agotado", selling: !!ev?.selling, types: ev?.types ?? [], notice: ev?.notice, docs: ev?.docs };
+  },
+  async publicEvent(eventId: ID): Promise<PublicEvent | null> {
+    const { data, error } = await sb().rpc("public_event", { ev: eventId });
+    fail(error);
+    return (data as PublicEvent | null) ?? null;
   },
   async checkout(input: { eventId: ID; items: { typeId: ID; qty: number }[]; email: string; newsletter: boolean; captcha?: string }): Promise<{ order: Order; redirectUrl: string }> {
     const { url } = await invoke<{ url: string }>("checkout", input);

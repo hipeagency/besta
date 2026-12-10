@@ -1,0 +1,10 @@
+---
+/* Plantilla de besta.es/concierto/<evento>/. No se visita tal cual: el Worker
+   (worker/index.js) la sirve para cada concierto con su título, descripción y
+   cartel en las etiquetas de vista previa, y ConcertPage pinta el resto. */
+import Base from "@/layouts/Base.astro";
+import ConcertPage from "@/web/ConcertPage";
+---
+<Base title="entradas · besta" description="Entradas para los conciertos de besta." noindex>
+  <ConcertPage client:only="react" />
+</Base>

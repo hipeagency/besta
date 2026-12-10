@@ -1,14 +1,14 @@
 /* Tipos de entrada: las reglas en un solo sitio para la web, la suite,
    la taquilla y los datos de prueba. Las mismas cuentas están en SQL
    (besta.event_types, besta.make_order), que es lo que manda de verdad. */
-import type { Order, OrderItem, Ticket, TicketEvent, TicketType } from "./types";
+import type { Order, OrderItem, PublicStock, Ticket, TicketEvent, TicketType } from "./types";
 
 /** El tipo de los eventos de antes de haber tipos (y de sus entradas). */
 export const GENERAL = "general";
 
 /** Los tipos de un evento. Sin tipos guardados: una «general» al precio del evento. */
 /* Lo que la web enseña de lo que queda: nunca el número (igual que besta.stock_level en SQL). */
-export type Stock = "ok" | "ultimas" | "agotado";
+export type Stock = PublicStock;
 export const stockLevel = (free: number, total: number): Stock =>
   free <= 0 ? "agotado" : free <= Math.max(10, Math.ceil(total * 0.1)) ? "ultimas" : "ok";
 

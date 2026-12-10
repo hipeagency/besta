@@ -71,7 +71,18 @@ export interface Gig {
   bandsintownId?: string;  // si existe en Bandsintown (de ahí lo coge Spotify)
   soldOut?: boolean;       // cartel de sold out en la web; al marcarlo se cierra la venta propia
   poster?: string;         // cartel o post del concierto (bucket web): foto de los emails del bolo
+  privateSale?: boolean;   // venta privada: se compra con el enlace aunque el bolo no salga en la web
+  revealAt?: ISODateTime;  // se desvela solo a esta hora: pasa a «en la web» (cron besta-desvelar, cada 5 min)
 }
+
+/* Lo que enseña el enlace de compra (besta.es/concierto/<evento>/): besta.public_event. */
+export type PublicStock = "ok" | "ultimas" | "agotado";
+export type PublicEventType = TicketType & { stock: PublicStock };
+export type PublicEventDoc = TicketEvent & { stock: PublicStock; selling?: boolean; types?: PublicEventType[] };
+export type PublicEvent =
+  | { state: "cancelado" }
+  | { state: "proximamente"; hidden: true; opensAt?: ISODateTime }
+  | { state: "venta" | "proximamente"; hidden?: undefined; private?: boolean; opensAt?: ISODateTime; gig: Gig; event: PublicEventDoc };
 
 // ---------- entradas ----------
 /* Dónde se vende un tipo de entrada: en la web, en la taquilla o en las dos. */
