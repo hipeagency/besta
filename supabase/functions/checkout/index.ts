@@ -48,6 +48,8 @@ serve(["POST"], async req => {
 
   // Tipos, fechas, límites y aforo (otra vez, ya con el evento bloqueado) los vigila make_order.
   const { data, error } = await db.rpc("make_order", { ev: eventId, want: items, channel: "online", email: mail, newsletter });
+  // make_order dice «solo quedan N» (en taquilla sirve); en la web no se enseña el número.
+  if (error && /quedan \d+/i.test(error.message ?? "")) throw new HttpError("No quedan tantas entradas. Prueba con menos.");
   if (error) dbError(error, "No hemos podido reservar tus entradas.");
   const order = data as Order;
   const success = `${siteUrl()}/entradas/?pedido=${order.token}&nuevo=1`;

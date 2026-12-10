@@ -11,6 +11,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Collection, DB } from "./mock";
 import { uid } from "./mock";
+import type { Stock } from "./tickets";
 import { coverage, heldOf, onlineGuard } from "@/suite/modules/merch/shared";
 import type {
   ID, Order, Ticket, ScanResult, Quote, Lead, Gig, Song, MerchMove, MerchRequest, MerchCheckout, PayMethod,
@@ -67,7 +68,7 @@ async function get<K extends Collection>(k: K, id: ID): Promise<Item<K> | null> 
 }
 
 // La web pide lo publicable una vez por carga de página.
-type PublicSite = { gigs: Gig[]; events: (TicketEvent & { free: number; types?: (TicketType & { free: number })[] })[]; products: Product[] };
+type PublicSite = { gigs: Gig[]; events: (TicketEvent & { stock: Stock; selling?: boolean; types?: (TicketType & { stock: Stock })[] })[]; products: Product[] };
 let site: Promise<PublicSite> | null = null;
 async function loadSite(): Promise<PublicSite> {
   const { data, error } = await sb().rpc("public_site");
@@ -111,16 +112,17 @@ export const supabaseApi = {
 
   // ---------- web pública ----------
   async availability(eventId: ID): Promise<number> {
-    return (await publicSite()).events.find(e => e.id === eventId)?.free ?? 0;
+    // La web ya no sabe cuántas quedan: 0 si está agotado; si no, «hay».
+    return (await publicSite()).events.find(e => e.id === eventId)?.stock === "agotado" ? 0 : Infinity;
   },
   async publicProducts(): Promise<Product[]> {
     return (await publicSite()).products;
   },
 
   // ---------- entradas ----------
-  async publicTickets(eventId: ID): Promise<{ free: number; types: (TicketType & { free: number })[]; notice?: string; docs?: EventDoc[] }> {
+  async publicTickets(eventId: ID): Promise<{ stock: Stock; selling: boolean; types: (TicketType & { stock: Stock })[]; notice?: string; docs?: EventDoc[] }> {
     const ev = (await publicSite()).events.find(e => e.id === eventId);
-    return { free: ev?.free ?? 0, types: ev?.types ?? [], notice: ev?.notice, docs: ev?.docs };
+    return { stock: ev?.stock ?? "agotado", selling: !!ev?.selling, types: ev?.types ?? [], notice: ev?.notice, docs: ev?.docs };
   },
   async checkout(input: { eventId: ID; items: { typeId: ID; qty: number }[]; email: string; newsletter: boolean; captcha?: string }): Promise<{ order: Order; redirectUrl: string }> {
     const { url } = await invoke<{ url: string }>("checkout", input);

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/data/api";
 import type { EventDoc, TicketType, Topic } from "@/data/types";
-import { eventTypes, onlineClosedReason, onlineOpen } from "@/data/tickets";
+import { eventTypes, onlineClosedReason, onlineOpen, type Stock } from "@/data/tickets";
 import { SubscribeForm } from "./Subscribe";
 import { radioAudio } from "./content";
 import Cookies from "./Cookies";
@@ -83,12 +83,14 @@ export default function WebIslands({ events }: { events: IslandEvent[] }) {
 }
 
 // ---------- compra ----------
-type WebType = TicketType & { free?: number };
+type WebType = TicketType & { stock?: Stock };
 
 function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void }) {
   // Lo del build mientras llega lo de ahora (precios, límites y lo que queda).
   const [types, setTypes] = useState<WebType[]>(() => eventTypes(ev).filter(t => t.active && t.channel !== "puerta"));
-  const [left, setLeft] = useState<number | null>(null);
+  // Nunca cuántas quedan: solo si está agotado, si quedan pocas y si se vende rápido.
+  const [stock, setStock] = useState<Stock | null>(null);
+  const [selling, setSelling] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [email, setEmail] = useState("");
@@ -100,7 +102,7 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
   const [info, setInfo] = useState<{ notice?: string; docs?: EventDoc[] }>({ notice: ev.notice, docs: ev.docs });
 
   useEffect(() => {
-    api.publicTickets(ev.id).then(r => { setLeft(r.free); if (r.types.length) setTypes(r.types); setInfo({ notice: r.notice, docs: r.docs }); }).catch(() => setLeft(null)).finally(() => setLoaded(true));
+    api.publicTickets(ev.id).then(r => { setStock(r.stock); setSelling(r.selling); if (r.types.length) setTypes(r.types); setInfo({ notice: r.notice, docs: r.docs }); }).catch(() => setStock(null)).finally(() => setLoaded(true));
   }, [ev.id]);
 
   useEffect(() => {
@@ -118,11 +120,12 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
 
   const total = Object.values(qty).reduce((s, n) => s + n, 0);
   const maxFor = (t: WebType) => {
-    const room = Math.min(ev.maxPerOrder, left ?? ev.maxPerOrder) - (total - (qty[t.id] ?? 0));
-    return Math.max(0, Math.min(room, t.free ?? Infinity));
+    // Sin el número no se puede topar aquí: si se piden más de las que hay, lo dice el servidor.
+    const room = ev.maxPerOrder - (total - (qty[t.id] ?? 0));
+    return t.stock === "agotado" ? 0 : Math.max(0, room);
   };
   const amount = types.reduce((s, t) => s + (qty[t.id] ?? 0) * t.priceCents, 0);
-  const soldOut = left === 0 || (open.length > 0 && open.every(t => t.free === 0));
+  const soldOut = stock === "agotado" || (open.length > 0 && open.every(t => t.stock === "agotado"));
   const nothing = !open.length;
 
   async function pay(e: React.FormEvent) {
@@ -166,12 +169,16 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
               <p className="rounded-2xl bg-crema text-noche p-4 font-semibold">Agotado. Apúntate a la newsletter y te avisamos si salen más.</p>
             ) : nothing ? (
               <p className="rounded-2xl bg-crema text-noche p-4 font-semibold">Ahora mismo no hay entradas a la venta online.</p>
+            ) : stock === "ultimas" ? (
+              <p className="rounded-2xl bg-senal text-noche px-4 py-3 font-semibold">Quedan pocas entradas.</p>
+            ) : selling ? (
+              <p className="rounded-2xl bg-senal text-noche px-4 py-3 font-semibold">Se están vendiendo rápido.</p>
             ) : null}
 
             <ul className="flex flex-col gap-2">
               {types.map(t => {
                 const why = onlineClosedReason(t);
-                const out = t.free === 0;
+                const out = t.stock === "agotado";
                 const off = !!why || out;
                 return (
                   <li key={t.id} className={cx("flex items-center justify-between gap-3 p-4 rounded-[18px] border border-crema/15", off && "opacity-55")}>
@@ -182,7 +189,7 @@ function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void })
                         {out ? " · agotada"
                           : why === "aún no" && t.salesStart ? ` · a la venta el ${dateTimeShort(t.salesStart)}`
                           : why ? ` · ${why === "terminada" ? "ya no está a la venta" : why}`
-                          : t.free != null && t.free <= 30 ? ` · quedan ${t.free}` : ""}
+                          : t.stock === "ultimas" ? " · últimas entradas" : ""}
                       </div>
                       {t.note && <div className="text-[13px] text-crema/60 mt-0.5">{t.note}</div>}
                       {t.notice && <div className="text-[13px] text-senal mt-0.5 whitespace-pre-line">{t.notice}</div>}

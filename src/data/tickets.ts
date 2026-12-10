@@ -7,6 +7,11 @@ import type { Order, OrderItem, Ticket, TicketEvent, TicketType } from "./types"
 export const GENERAL = "general";
 
 /** Los tipos de un evento. Sin tipos guardados: una «general» al precio del evento. */
+/* Lo que la web enseña de lo que queda: nunca el número (igual que besta.stock_level en SQL). */
+export type Stock = "ok" | "ultimas" | "agotado";
+export const stockLevel = (free: number, total: number): Stock =>
+  free <= 0 ? "agotado" : free <= Math.max(10, Math.ceil(total * 0.1)) ? "ultimas" : "ok";
+
 export function eventTypes(ev: Pick<TicketEvent, "types" | "priceCents">): TicketType[] {
   if (ev.types?.length) return ev.types;
   return [{ id: GENERAL, name: "general", priceCents: ev.priceCents, channel: "ambos", active: true }];

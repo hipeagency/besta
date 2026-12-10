@@ -32,7 +32,7 @@ const buyLabel = (e: TicketEvent) => (priceLabel(e) === "gratis" ? "reservar ent
 const rows = [...upcoming, ...past].map(g => {
   const ev = eventOf(g.id);
   /* Sold out: marcado a mano en la suite o, con venta propia, sin plazas libres. */
-  const soldOut = !g.teaser && !isPast(g.date) && (!!g.soldOut || (g.ticketing === "propia" && (ev as { free?: number } | undefined)?.free === 0));
+  const soldOut = !g.teaser && !isPast(g.date) && (!!g.soldOut || (g.ticketing === "propia" && (ev as { stock?: string } | undefined)?.stock === "agotado"));
   const own = !g.teaser && g.ticketing === "propia" && ev && !isPast(g.date) && !soldOut;
   return { g, ev, own, soldOut, past: isPast(g.date) };
 });
