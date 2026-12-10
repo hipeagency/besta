@@ -20,8 +20,8 @@ const parse = (iso: string) => new Date(iso.length === 10 ? iso + "T12:00:00" : 
 export const dayNum = (iso: string) => (iso ? String(parse(iso).getDate()).padStart(2, "0") : "");
 /** «DIC» */
 export const mon = (iso: string) => (iso ? MON[parse(iso).getMonth()] : "");
-/** «SÁB 12 DIC» */
-export const dateLabel = (iso: string) => { if (!iso) return "SIN FECHA"; const d = parse(iso); return `${WD[d.getDay()]} ${dayNum(iso)} ${MON[d.getMonth()]}`; };
+/** «SÁB 12 DIC 2026» */
+export const dateLabel = (iso: string) => { if (!iso) return "SIN FECHA"; const d = parse(iso); return `${WD[d.getDay()]} ${dayNum(iso)} ${MON[d.getMonth()]} ${d.getFullYear()}`; };
 /** «12 dic» */
 export const dateShort = (iso: string) => (iso ? `${parse(iso).getDate()} ${MON[parse(iso).getMonth()].toLowerCase()}` : "sin fecha");
 /** «sábado 12 dic 2026» */
@@ -33,9 +33,9 @@ export const monthLong = (iso: string) => (iso ? parse(iso).toLocaleDateString("
 
 /* Fecha y hora de un bolo, con lo que se sepa. Con dateTbc solo vale el mes. */
 type GigWhen = { date: string; time?: string; dateTbc?: boolean };
-/** «SÁB 12 DIC», «DIC 2026 · DÍA POR CONFIRMAR» o «FECHA POR CONFIRMAR» */
+/** «SÁB 12 DIC 2026», «DIC 2026 · DÍA POR CONFIRMAR» o «FECHA POR CONFIRMAR» */
 export const gigDate = (g: GigWhen) => (!g.date ? "FECHA POR CONFIRMAR" : g.dateTbc ? `${monYear(g.date)} · DÍA POR CONFIRMAR` : dateLabel(g.date));
-/** Para listas: «SÁB 12 DIC», «DIC 2026» o «SIN FECHA» */
+/** Para listas: «SÁB 12 DIC 2026», «DIC 2026» o «SIN FECHA» */
 export const gigDateShort = (g: GigWhen) => (g.date && g.dateTbc ? monYear(g.date) : dateLabel(g.date));
 /** Cómo se llama un bolo en listas y títulos: la ciudad, o lo que se sepa. */
 export const gigTitle = (g: { city: string; venue: string; event?: string }) => g.city || g.event || g.venue || "bolo por confirmar";

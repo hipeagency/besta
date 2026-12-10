@@ -98,6 +98,9 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
   const [email, setEmail] = useState("");
   const [nl, setNl] = useState(false);
   const [step, setStep] = useState<"form" | "paying">("form");
+  // Al ir al pago: la dirección de Stripe (para «pulsa aquí» si tarda) y si ya tarda.
+  const [payUrl, setPayUrl] = useState("");
+  const [slow, setSlow] = useState(false);
   const [error, setError] = useState("");
   const captcha = useCaptcha();
   // Lo de la web compilada mientras llega lo de ahora (se puede haber cambiado después).
@@ -146,11 +149,15 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
     const kid = types.find(t => t.needsAdult && (qty[t.id] ?? 0) > 0);
     if (kid && !types.some(t => !t.needsAdult && (qty[t.id] ?? 0) > 0)) { setError(`La entrada «${kid.name}» solo se puede comprar junto a una entrada de adulto.`); return; }
     try {
-      setStep("paying");
+      setStep("paying"); setPayUrl(""); setSlow(false);
+      const slowTimer = setTimeout(() => setSlow(true), 4000);
       const items = Object.entries(qty).filter(([, n]) => n > 0).map(([typeId, n]) => ({ typeId, qty: n }));
       const { redirectUrl } = await api.checkout({ eventId: ev.id, items, email, newsletter: nl, captcha: await captcha.token() });
-      // De verdad aquí se va a Stripe Checkout. De prueba, directo a «gracias».
-      setTimeout(() => { window.location.href = redirectUrl; }, 900);
+      // Se va a Stripe Checkout (de prueba, directo a «gracias»). Si el
+      // navegador tarda en abrirlo, a los 4 s sale «pulsa aquí».
+      setPayUrl(redirectUrl);
+      window.location.href = redirectUrl;
+      void slowTimer;
     } catch (err) {
       setStep("form");
       setError((err as Error).message);
@@ -168,14 +175,14 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
           <img src={ev.image} alt="" aria-hidden="true" className="absolute inset-0 size-full object-cover blur-2xl scale-110 opacity-60" />
           <img src={ev.image} alt={`Cartel de besta en ${ev.city}`} className="relative size-full object-contain" />
           <div className="scan absolute inset-0" />
-          <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()} ${ev.date.slice(0, 4)}`} />
+          <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()}`} />
           <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute top-3.5 right-3.5 size-11 rounded-full bg-noche text-xl">×</button>
         </div>
 
         {step === "form" ? (
           <form onSubmit={pay} className="w-full max-w-[640px] mx-auto px-6 sm:px-7 pt-6 pb-10 flex flex-col gap-5">
             <div>
-              <p className="font-mono text-[13px] tracking-wider text-senal mb-1.5">{dateLabel(ev.date)} {ev.date.slice(0, 4)} · {ev.time}</p>
+              <p className="font-mono text-[13px] tracking-wider text-senal mb-1.5">{dateLabel(ev.date)} · {ev.time}</p>
               <h2 className="text-[32px] sm:text-[34px] font-bold tracking-[-.02em] leading-none">besta en {ev.city}</h2>
               {(ev.acoustic || ev.guest) && <p className="mt-1 text-lg font-semibold text-senal">{[ev.acoustic ? "en acústico" : "", ev.guest ? `+ ${ev.guest}` : ""].filter(Boolean).join(" · ")}</p>}
               <p className="mt-1.5 text-crema/70">{ev.venue}</p>
@@ -255,11 +262,20 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
           </form>
         ) : (
           <div className="w-full max-w-[640px] mx-auto px-7 py-12 flex flex-col gap-4 items-center text-center">
-            <div className="size-[72px] rounded-full bg-senal/15 text-senal grid place-items-center"><Icon name="flecha" size={32} /></div>
-            <h2 className="text-[28px] font-bold">{amount ? "te llevamos al pago seguro" : "apuntando tus entradas"}</h2>
+            <div className="relative size-[72px] grid place-items-center text-senal" role="status" aria-live="polite">
+              <span className="absolute inset-0 rounded-full border-4 border-senal/20 border-t-senal animate-spin" />
+              <Icon name="flecha" size={28} />
+            </div>
+            <h2 className="text-[28px] font-bold">{amount ? (payUrl ? "abriendo el pago seguro…" : "preparando tu pedido…") : "apuntando tus entradas…"}</h2>
+            <p className="text-sm text-crema/60 -mt-2">Tarda unos segundos, no cierres esta ventana.</p>
             <p className="text-crema/75 leading-relaxed">{amount
               ? <>Tus {total} {total === 1 ? "entrada queda reservada" : "entradas quedan reservadas"} 30 minutos. Al pagar te llegan al email con su QR.</>
               : <>Te llegan al email con su QR en un momento.</>}</p>
+            {slow && payUrl && (
+              <a href={payUrl} className="mt-2 h-12 px-6 rounded-full bg-senal text-noche font-semibold inline-flex items-center gap-2 anim-fade">
+                ¿no se abre? pulsa aquí para pagar <Icon name="externo" size={16} />
+              </a>)}
+            {slow && !payUrl && <p className="text-sm text-crema/60 anim-fade">Un momento más…</p>}
           </div>
         )}
       </aside>

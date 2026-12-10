@@ -26,7 +26,7 @@ export default function GigPage() {
   const past = !!g.date && isPast(g.date);
   const when = !g.date ? "fecha por confirmar"
     : g.dateTbc ? `${MONTHS[Number(g.date.slice(5, 7)) - 1]} ${g.date.slice(0, 4)} · día por confirmar`
-    : `${dateLabel(g.date)} ${g.date.slice(0, 4)} · ${g.time || "hora por confirmar"}`;
+    : `${dateLabel(g.date)} · ${g.time || "hora por confirmar"}`;
   const extra = [g.acoustic ? "en acústico" : "", g.guest ? `+ ${g.guest}` : ""].filter(Boolean).join(" · ");
   const place = [g.event, g.venue || "sala por confirmar"].filter(Boolean).join(" · ");
   const maps = g.venue || g.address

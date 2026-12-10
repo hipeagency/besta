@@ -120,12 +120,12 @@ const jsonLd = {
         <div class="relative w-full p-6 sm:p-10 flex flex-wrap items-end justify-between gap-8">
           <div class="flex flex-col gap-4 max-w-[620px]">
             <h1 class="text-[clamp(52px,9vw,104px)] font-extrabold leading-[.88] tracking-[-.04em]"><span class="sr-only">besta: </span>sube el volumen.</h1>
-            <div class="flex flex-wrap gap-2.5">
-              <a href="#escucha" class="inline-flex items-center gap-2.5 h-[52px] px-6 rounded-full bg-crema text-noche font-semibold text-[17px]">
+            <div class="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
+              <a href="#escucha" class="inline-flex items-center justify-center gap-2.5 h-[52px] px-6 rounded-full bg-crema text-noche font-semibold text-[16px] sm:text-[17px] whitespace-nowrap">
                 <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M1 1l12 7-12 7z" fill="#0F0B08"/></svg>
-                escucha «{single.title}»
+                <span class="truncate">escucha «{single.title}»</span>
               </a>
-              <button type="button" data-gallery class="inline-flex items-center h-[52px] px-6 rounded-full border-[1.5px] border-crema/50 bg-noche/40 backdrop-blur font-semibold text-[17px]">fotos del último bolo</button>
+              <button type="button" data-gallery class="inline-flex items-center justify-center h-[52px] px-6 rounded-full border-[1.5px] border-crema/50 bg-noche/40 backdrop-blur font-semibold text-[17px]">fotos del último bolo</button>
             </div>
           </div>
           <div class="w-full sm:w-[340px] rounded-3xl bg-tubo/95 border border-crema/15 p-5 flex flex-col gap-3.5">
@@ -151,7 +151,7 @@ const jsonLd = {
                     ? <><div class="text-xs">PRÓX</div><div class="text-[30px] font-medium mt-1">?</div></>
                     : next.g.dateTbc
                     ? <><div class="text-xs">{mon(next.g.date)}</div><div class="text-[20px] font-medium mt-1.5">{next.g.date.slice(0, 4)}</div></>
-                    : <><div class="text-xs">{mon(next.g.date)}</div><div class="text-[30px] font-medium mt-1">{dayNum(next.g.date)}</div></>}</div>
+                    : <><div class="text-xs">{mon(next.g.date)}</div><div class="text-[30px] font-medium mt-1">{dayNum(next.g.date)}</div><div class="text-[11px] mt-1 opacity-75">{next.g.date.slice(0, 4)}</div></>}</div>
                   <div class="min-w-0"><a href={next.g.teaser ? "#directo" : `/bolo/${encodeURIComponent(next.g.id)}/`} class="block text-xl font-semibold hover:underline underline-offset-4">{next.g.city || "ciudad por confirmar"}</a><div class="text-[15px] text-crema/70">{place(next.g)}</div></div>
                 </div>
                 {next.own && <button type="button" data-tickets={next.ev!.id} class="h-12 rounded-full bg-senal text-noche font-semibold">{buyLabel(next.ev!)} · {priceLabel(next.ev!)}</button>}
@@ -202,33 +202,37 @@ const jsonLd = {
           </li>
         )}
         {rows.map(({ g, ev, own, soldOut, ticketsSoon, past }) => g.teaser ? (
-          <li class="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 px-2 border-b border-crema/15">
-            <span class="w-[120px] font-mono text-[15px] tracking-wider text-senal">
+          <li class="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-3 py-5 px-2 border-b border-crema/15">
+            <span class="sm:w-[160px] font-mono text-[13px] sm:text-[15px] tracking-wider text-senal">
               {g.teaser.date === "exacta" && g.date ? dateLabel(g.date) : secretWhen(g) ?? <><span class="blur-[5px] select-none" aria-hidden="true">SÁB 17 OCT</span><span class="sr-only">fecha por desvelar</span></>}
             </span>
-            <div class="flex-[1_1_220px] min-w-0">
-              <div class="text-[28px] sm:text-[30px] font-bold tracking-[-.02em] leading-tight">{g.city || <><span class="blur-[8px] select-none" aria-hidden="true">Ciudad secreta</span><span class="sr-only">ciudad por desvelar</span></>}</div>
+            <div class="sm:flex-[1_1_220px] min-w-0">
+              <div class="text-[26px] sm:text-[30px] font-bold tracking-[-.02em] leading-tight">{g.city || <><span class="blur-[8px] select-none" aria-hidden="true">Ciudad secreta</span><span class="sr-only">ciudad por desvelar</span></>}</div>
               <div class="text-[15px] text-crema/70">{g.venue ? place(g) : <>{[g.event, g.time].filter(Boolean).map(x => `${x} · `).join("")}<span class="blur-[5px] select-none" aria-hidden="true">sala misteriosa</span><span class="sr-only">sala por desvelar</span></>}</div>
             </div>
-            <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-senal/15 text-senal-suave inline-flex items-center gap-1.5"><Icon name="asterisco" size={12} />por desvelar</span>
-            <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-crema/45 text-crema font-semibold inline-flex items-center justify-center gap-2"><Icon name="reloj" size={16} />avísame</button>
+            <div class="flex items-center gap-3 mt-3 sm:mt-0 sm:ml-auto sm:gap-5">
+              <span class="hidden sm:inline-flex font-mono text-xs px-2.5 py-1.5 rounded-full bg-senal/15 text-senal-suave items-center gap-1.5"><Icon name="asterisco" size={12} />por desvelar</span>
+              <button type="button" data-avisame="fechas" class="h-12 flex-1 sm:flex-none sm:min-w-[168px] px-5 rounded-full font-semibold inline-flex items-center justify-center gap-2 border-[1.5px] border-crema/45 text-crema"><Icon name="reloj" size={16} /><span class="sm:hidden">avísame cuando se desvele</span><span class="hidden sm:inline">avísame</span></button>
+            </div>
           </li>
         ) : (
-          <li class="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 px-2 border-b border-crema/15 hover:bg-crema/[.03]">
-            <span class="w-[120px] font-mono text-[15px] tracking-wider">{webDate(g)}</span>
-            <div class="flex-[1_1_220px] min-w-0">
-              <a href={`/bolo/${encodeURIComponent(g.id)}/`} class={`block text-[28px] sm:text-[30px] font-bold tracking-[-.02em] leading-tight hover:underline underline-offset-4 ${past ? "text-crema/70" : ""}`}>{g.city || "ciudad por confirmar"}</a>
+          <li class="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-3 py-5 px-2 border-b border-crema/15 hover:bg-crema/[.03]">
+            <span class="sm:w-[160px] font-mono text-[13px] sm:text-[15px] tracking-wider text-crema/80 sm:text-crema">{webDate(g)}</span>
+            <div class="sm:flex-[1_1_220px] min-w-0">
+              <a href={`/bolo/${encodeURIComponent(g.id)}/`} class={`block text-[26px] sm:text-[30px] font-bold tracking-[-.02em] leading-tight hover:underline underline-offset-4 ${past ? "text-crema/70" : ""}`}>{g.city || "ciudad por confirmar"}</a>
               {(g.acoustic || g.guest) && <div class="text-[15px] text-senal-suave">{[g.acoustic ? "en acústico" : "", g.guest ? `+ ${g.guest}` : ""].filter(Boolean).join(" · ")}</div>}
               <div class="text-[15px] text-crema/70">{place(g)}</div>
             </div>
-            {ticketsSoon && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/10 text-crema/80">entradas próximamente</span>}
-            {ticketsSoon && <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-crema/45 text-crema font-semibold inline-flex items-center justify-center gap-2"><Icon name="reloj" size={16} />avísame</button>}
-            {soldOut && <span class="font-mono text-sm font-medium tracking-[.14em] px-3.5 py-2 rounded-full border-[1.5px] border-senal text-senal -rotate-2">SOLD OUT</span>}
-            {!soldOut && !past && g.ticketing === "ninguna" && <span class="min-w-[168px] text-center font-mono text-sm tracking-wider text-senal">ENTRADA GRATUITA</span>}
-            {past && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/5 text-crema/60">pasado</span>}
-            {own && <button type="button" data-tickets={ev!.id} class="h-12 min-w-[168px] px-5 rounded-full bg-senal text-noche font-semibold">entradas · {priceLabel(ev!)}</button>}
-            {!own && !soldOut && !past && g.externalUrl && <a href={g.externalUrl} target="_blank" rel="noopener" class={`h-12 min-w-[168px] px-5 rounded-full flex items-center justify-center gap-2 font-semibold ${g.ticketing === "externa" ? "bg-senal text-noche" : "border-[1.5px] border-crema/40"}`}>{g.ticketing === "externa" ? "entradas" : "más info"} <Icon name="externo" size={16} /></a>}
-            {!past && <a href={`/bolo/${encodeURIComponent(g.id)}/`} class="text-sm underline underline-offset-2 text-crema/70">info</a>}
+            <div class="flex items-center gap-3 mt-3 sm:mt-0 sm:ml-auto sm:gap-5">
+              {ticketsSoon && <span class="hidden sm:inline font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/10 text-crema/80">entradas próximamente</span>}
+              {ticketsSoon && <button type="button" data-avisame="fechas" class="h-12 flex-1 sm:flex-none sm:min-w-[168px] px-5 rounded-full font-semibold inline-flex items-center justify-center gap-2 border-[1.5px] border-crema/45 text-crema"><Icon name="reloj" size={16} /><span class="sm:hidden">entradas pronto · avísame</span><span class="hidden sm:inline">avísame</span></button>}
+              {soldOut && <span class="flex-1 sm:flex-none font-mono text-sm font-medium tracking-[.14em] px-3.5 py-2 rounded-full border-[1.5px] border-senal text-senal -rotate-2 text-center">SOLD OUT</span>}
+              {!soldOut && !past && g.ticketing === "ninguna" && <span class="flex-1 sm:flex-none sm:min-w-[168px] sm:text-center font-mono text-sm tracking-wider text-senal">ENTRADA GRATUITA</span>}
+              {past && <span class="flex-1 sm:flex-none font-mono text-xs text-crema/60">pasado</span>}
+              {own && <button type="button" data-tickets={ev!.id} class="h-12 flex-1 sm:flex-none sm:min-w-[168px] px-5 rounded-full font-semibold inline-flex items-center justify-center gap-2 bg-senal text-noche">entradas · {priceLabel(ev!)}</button>}
+              {!own && !soldOut && !past && g.externalUrl && <a href={g.externalUrl} target="_blank" rel="noopener" class={`h-12 flex-1 sm:flex-none sm:min-w-[168px] px-5 rounded-full font-semibold inline-flex items-center justify-center gap-2 ${g.ticketing === "externa" ? "bg-senal text-noche" : "border-[1.5px] border-crema/40"}`}>{g.ticketing === "externa" ? "entradas" : "más info"} <Icon name="externo" size={16} /></a>}
+              {!past && <a href={`/bolo/${encodeURIComponent(g.id)}/`} class="h-12 px-5 shrink-0 rounded-full border border-crema/20 text-crema/80 text-sm font-medium inline-flex items-center hover:bg-crema/5">info</a>}
+            </div>
           </li>
         ))}
       </ul>

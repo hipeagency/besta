@@ -31,7 +31,7 @@ export function dateLabel(iso?: string) {
   if (isNaN(d.getTime())) return iso;
   const f = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).formatToParts(d);
   const get = (t: string) => (f.find(p => p.type === t)?.value ?? "").replace(".", "");
-  return `${get("weekday")} ${get("day")} ${get("month")}`;
+  return `${get("weekday")} ${get("day")} ${get("month")} ${d.getUTCFullYear()}`;
 }
 
 const orderNo = (o: Order) => "#" + String(o.number).padStart(4, "0");
