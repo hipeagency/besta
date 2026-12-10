@@ -141,7 +141,7 @@ const jsonLd = {
                     <div class="text-[15px] text-crema/70">{[next.g.event, next.g.venue].filter(Boolean).join(" · ") || "se desvela pronto"}</div>
                   </div>
                 </div>
-                <button type="button" data-avisame="fechas" class="h-12 rounded-full bg-senal text-noche font-semibold">avísame cuando se desvele</button>
+                <button type="button" data-avisame="fechas" class="h-12 rounded-full border-[1.5px] border-crema/45 text-crema font-semibold inline-flex items-center justify-center gap-2"><Icon name="reloj" size={16} />avísame cuando se desvele</button>
               </>
             ) : next ? (
               <>
@@ -163,7 +163,7 @@ const jsonLd = {
                   <div class="font-mono text-center leading-none px-3 py-2.5 rounded-2xl border-[1.5px] border-dashed border-senal text-senal"><div class="text-xs">PRÓX</div><div class="text-[30px] font-medium mt-1">??</div></div>
                   <div><div class="text-xl font-semibold">por anunciar</div><div class="text-[15px] text-crema/70">Estamos cerrando fechas nuevas.</div></div>
                 </div>
-                <button type="button" data-avisame="fechas" class="h-12 rounded-full bg-senal text-noche font-semibold">avísame cuando salgan</button>
+                <button type="button" data-avisame="fechas" class="h-12 rounded-full border-[1.5px] border-crema/45 text-crema font-semibold inline-flex items-center justify-center gap-2"><Icon name="reloj" size={16} />avísame cuando salgan</button>
               </>
             )}
           </div>
@@ -195,7 +195,7 @@ const jsonLd = {
               <div class="text-[28px] sm:text-[30px] font-bold tracking-[-.02em] leading-tight">nuevas fechas por anunciar</div>
               <div class="text-[15px] text-crema/70">Apúntate y te avisamos antes que a nadie, con preventa.</div>
             </div>
-            <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full bg-senal text-noche font-semibold">avísame</button>
+            <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-crema/45 text-crema font-semibold inline-flex items-center justify-center gap-2"><Icon name="reloj" size={16} />avísame</button>
           </li>
         )}
         {rows.map(({ g, ev, own, soldOut, ticketsSoon, past }) => g.teaser ? (
@@ -208,7 +208,7 @@ const jsonLd = {
               <div class="text-[15px] text-crema/70">{g.venue ? place(g) : <>{[g.event, g.time].filter(Boolean).map(x => `${x} · `).join("")}<span class="blur-[5px] select-none" aria-hidden="true">sala misteriosa</span><span class="sr-only">sala por desvelar</span></>}</div>
             </div>
             <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-senal/15 text-senal-suave inline-flex items-center gap-1.5"><Icon name="asterisco" size={12} />por desvelar</span>
-            <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-senal text-senal font-semibold">avísame</button>
+            <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-crema/45 text-crema font-semibold inline-flex items-center justify-center gap-2"><Icon name="reloj" size={16} />avísame</button>
           </li>
         ) : (
           <li class="flex flex-wrap items-center gap-x-6 gap-y-3 py-5 px-2 border-b border-crema/15 hover:bg-crema/[.03]">
@@ -219,10 +219,10 @@ const jsonLd = {
               <div class="text-[15px] text-crema/70">{place(g)}</div>
             </div>
             {ticketsSoon && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/10 text-crema/80">entradas próximamente</span>}
-            {ticketsSoon && <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-senal text-senal font-semibold">avísame</button>}
+            {ticketsSoon && <button type="button" data-avisame="fechas" class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-crema/45 text-crema font-semibold inline-flex items-center justify-center gap-2"><Icon name="reloj" size={16} />avísame</button>}
             {own && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-senal/15 text-senal-suave inline-flex items-center gap-1.5"><Punto />a la venta</span>}
             {soldOut && <span class="font-mono text-sm font-medium tracking-[.14em] px-3.5 py-2 rounded-full border-[1.5px] border-senal text-senal -rotate-2">SOLD OUT</span>}
-            {!soldOut && !past && g.ticketing === "ninguna" && <span class="h-12 min-w-[168px] px-5 rounded-full border-[1.5px] border-senal text-senal font-semibold inline-flex items-center justify-center">entrada gratuita</span>}
+            {!soldOut && !past && g.ticketing === "ninguna" && <span class="min-w-[168px] text-center font-mono text-sm tracking-wider text-crema/85">ENTRADA GRATUITA</span>}
             {past && <span class="font-mono text-xs px-2.5 py-1.5 rounded-full bg-crema/5 text-crema/60">pasado</span>}
             {own && <button type="button" data-tickets={ev!.id} class="h-12 min-w-[168px] px-5 rounded-full bg-senal text-noche font-semibold">entradas · {priceLabel(ev!)}</button>}
             {!own && !soldOut && !past && g.externalUrl && <a href={g.externalUrl} target="_blank" rel="noopener" class={`h-12 min-w-[168px] px-5 rounded-full flex items-center justify-center gap-2 font-semibold ${g.ticketing === "externa" ? "bg-senal text-noche" : "border-[1.5px] border-crema/40"}`}>{g.ticketing === "externa" ? "entradas" : "más info"} <Icon name="externo" size={16} /></a>}
