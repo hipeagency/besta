@@ -88,7 +88,8 @@ type WebType = TicketType & { stock?: Stock };
 
 export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => void }) {
   // Lo del build mientras llega lo de ahora (precios, límites y lo que queda).
-  const [types, setTypes] = useState<WebType[]>(() => eventTypes(ev).filter(t => t.active && t.channel !== "puerta"));
+  // Las de taquilla también: no se compran aquí, pero se ve la diferencia de precio.
+  const [types, setTypes] = useState<WebType[]>(() => eventTypes(ev).filter(t => t.active));
   // Nunca cuántas quedan: solo si está agotado, si quedan pocas y si se vende rápido.
   const [stock, setStock] = useState<Stock | null>(null);
   const [selling, setSelling] = useState(false);
@@ -190,24 +191,29 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
             ) : null}
 
             <ul className="flex flex-col gap-2">
-              {types.map(t => {
+              {[...types].sort((a, b) => Number(a.channel === "puerta") - Number(b.channel === "puerta")).map(t => {
                 const why = onlineClosedReason(t);
+                const door = t.channel === "puerta";
+                const cheapest = Math.min(...types.filter(x => x.channel !== "puerta").map(x => x.priceCents));
+                const saves = door && Number.isFinite(cheapest) && t.priceCents > cheapest ? t.priceCents - cheapest : 0;
                 const out = t.stock === "agotado";
                 const off = !!why || out;
                 return (
-                  <li key={t.id} className={cx("flex items-center justify-between gap-3 p-4 rounded-[18px] border border-crema/15", off && "opacity-55")}>
+                  <li key={t.id} className={cx("flex items-center justify-between gap-3 p-4 rounded-[18px] border border-crema/15", off && (door ? "border-dashed" : "opacity-55"))}>
                     <div className="min-w-0">
                       <div className="font-semibold first-letter:uppercase">{t.name}</div>
                       <div className="font-mono text-[13px] text-crema/70">
                         {t.priceCents ? eur(t.priceCents) : "gratis"}
                         {out ? " · agotada"
                           : why === "aún no" && t.salesStart ? ` · a la venta el ${dateTimeShort(t.salesStart)}`
+                          : door ? " · solo en taquilla, el día del concierto"
                           : why ? ` · ${why === "terminada" ? "ya no está a la venta" : why}`
                           : t.stock === "ultimas" ? " · últimas entradas" : ""}
                       </div>
                       {t.note && <div className="text-[13px] text-crema/60 mt-0.5">{t.note}</div>}
                       {t.notice && <div className="text-[13px] text-senal mt-0.5 whitespace-pre-line">{t.notice}</div>}
                       {t.needsAdult && <div className="text-[13px] text-crema/60 mt-0.5">Solo junto a una entrada de adulto.</div>}
+                      {saves > 0 && <div className="text-[13px] text-senal mt-0.5">Comprando online te ahorras {eur(saves)}.</div>}
                     </div>
                     {!off && <Stepper value={Math.min(qty[t.id] ?? 0, maxFor(t))} onChange={n => setQty(q => ({ ...q, [t.id]: n }))} min={0} max={maxFor(t)} />}
                   </li>

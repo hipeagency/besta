@@ -73,7 +73,7 @@ async function describe(id, env) {
   const g = d.gig ?? {}, e = d.event ?? {};
   const when = [g.date ? fecha(g.date) : "", g.time].filter(Boolean).join(" · ");
   const where = [g.event, g.venue, g.city].filter(Boolean).join(" · ");
-  const prices = (e.types ?? []).map(t => t.priceCents).filter(n => typeof n === "number");
+  const prices = (e.types ?? []).filter(t => t.channel !== "puerta").map(t => t.priceCents).filter(n => typeof n === "number");
   const from = prices.length ? Math.min(...prices) : e.priceCents;
   const sale = g.soldOut || e.stock === "agotado" ? "Agotado."
     : d.state === "venta" ? `Entradas ${from ? `desde ${(from / 100).toLocaleString("es-ES", { minimumFractionDigits: 2 })} €` : "gratis"} en besta.es.`

@@ -169,8 +169,8 @@ export const mockApi = {
     if (!ev) return { stock: "agotado", selling: false, types: [] };
     const free = await mockApi.availability(eventId);
     const taken = takenByType(ev.id, d.orders, d.tickets);
-    const types = eventTypes(ev).filter(t => t.active && t.channel !== "puerta")
-      .map(t => ({ ...t, stock: stockLevel(typeLeft(t, taken, free), t.limit ?? ev.capacity) }));
+    const types = eventTypes(ev).filter(t => t.active)
+      .map(t => ({ ...t, stock: t.channel === "puerta" ? undefined as unknown as Stock : stockLevel(typeLeft(t, taken, free), t.limit ?? ev.capacity) }));
     return tick({ stock: stockLevel(free, ev.capacity), selling: false, types, notice: ev.notice, docs: ev.docs });
   },
 
