@@ -11,6 +11,7 @@ import { Button, Card, CardTitle, Empty, IconButton, Input, Pill, Progress, Segm
 import { Icon } from "@/components/ui/icons";
 import { NewGig, WEB_OPTIONS, applySoldOut, webMode, webPatch, type WebMode } from "./Bolos";
 import { NotifyButton, gigDraft } from "@/suite/NotifyList";
+import { BuyLink, buyLink } from "@/suite/BuyLink";
 import { cx, dateLong, dateShort, daysUntil, eur, gigSub, gigTitle, gigWhen, isPast, monthLong } from "@/lib/format";
 
 const WEB_TOAST: Record<WebMode, string> = {
@@ -209,6 +210,7 @@ function TicketsTab({ g, ev }: { g: Gig; ev?: TicketEvent }) {
         <Stat label="ingresos" value={eur(s.gross)} sub={`neto ≈ ${eur(s.net)}`} />
         <Stat label="dentro" value={s.inside} />
       </div>
+      <BuyLink eventId={ev.id} className="mb-4" />
       {g.soldOut && <p className="mb-4 text-sm"><Pill tone="senal">sold out</Pill> <span className="text-crema/70">En la web sale el cartel y no se venden más.</span></p>}
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => nav(`/entradas/${ev.id}`)}>gestionar entradas</Button>
@@ -327,7 +329,7 @@ function Bandsintown({ g, ev }: { g: Gig; ev?: TicketEvent }) {
   );
   const text = [
     `Fecha: ${gigWhen(g).toLowerCase()}`, g.event ? `Festival: ${g.event}` : "", `Sala: ${g.venue || "por confirmar"}`, `Ciudad: ${g.city}`, g.address ? `Dirección: ${g.address}` : "",
-    g.ticketing === "propia" && ev ? `Entradas: https://besta.es/#directo · ${eur(ev.priceCents)}` : g.externalUrl ? `Entradas: ${g.externalUrl}` : "",
+    g.ticketing === "propia" && ev ? `Entradas: ${buyLink(ev.id)} · ${eur(ev.priceCents)}` : g.externalUrl ? `Entradas: ${g.externalUrl}` : "",
   ].filter(Boolean).join("\n");
   return (
     <div className="rounded-[18px] border border-dashed border-crema/25 p-4 flex flex-col gap-2.5">

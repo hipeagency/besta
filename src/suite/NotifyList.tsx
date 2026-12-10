@@ -10,6 +10,7 @@ import { Button, Field, Input, Modal, Textarea, useToast } from "@/components/ui
 import { Icon } from "@/components/ui/icons";
 import { useMe } from "./session";
 import { UploadButton } from "./UploadButton";
+import { buyLink } from "./BuyLink";
 
 export const TOPIC_LABEL: Record<Topic, string> = { fechas: "conciertos", merch: "merch", lanzamientos: "canciones nuevas" };
 
@@ -31,7 +32,7 @@ export function gigDraft(g: Gig, ev?: TicketEvent): NewsInput {
     body: [`${date ? `${date[0].toUpperCase()}${date.slice(1)}` : "Fecha por confirmar"}${venue ? `, ${venue}` : ""}${g.time && exact ? `. Empezamos a las ${g.time}` : ""}.`,
       own ? "Las entradas ya están a la venta en besta.es: te llegan al momento con tu QR." : g.externalUrl ? "Entradas e info en el enlace de abajo." : "Te esperamos."].join("\n\n"),
     ctaLabel: own ? "comprar entradas" : g.externalUrl ? "entradas e info" : "ver en la web",
-    ctaUrl: own ? "https://besta.es/#directo" : g.externalUrl || "https://besta.es/#directo",
+    ctaUrl: own ? buyLink(ev.id) : g.externalUrl || "https://besta.es/#directo",
     image: g.poster || ev?.image || "/img/escenario-azul.jpg",
   };
 }
