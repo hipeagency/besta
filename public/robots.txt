@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /suite/
 Disallow: /entradas/
+Disallow: /coro/
 
 Sitemap: https://besta.es/sitemap.xml

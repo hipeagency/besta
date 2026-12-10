@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BESTA — Apaga el llum · Voces</title>
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:title" content="BESTA — Apaga el llum · Guía de voces">
+<meta property="og:description" content="Quién canta cada línea, con audio de referencia.">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calma, íntima, clara para no músicos
+   IDEA: hoja de atril de ensayo, apaisada
+   PICTURE: la propia letra subrayada por colores
+   COLOUR and TYPE: papel blanco, tinta negra, 4 colores de voz; Inter
+   LAYOUT: leyenda a la izquierda, letra en columnas */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#111,#f2f2f0);--mut:light-dark(#6b6b6b,#a3a3a3);--line:light-dark(#e6e6e3,#2c2c2c);
+--P:#2f6fdf;--M:#1f9d55;--T:#e0a100;--S:#8a4dff;--G:light-dark(#efefec,#262626)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.sheet{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;max-width:1400px;margin:0 auto;padding:clamp(20px,3vw,44px) max(4vw,16px)}
+</style></head><body>
+<div class="sheet">
+<style>
+aside{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 40px);overflow:auto}
+.band{font-size:13px;color:var(--mut);margin:0 0 4px}
+h1{font-size:40px;line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mut);margin:0 0 28px;font-size:15px}
+.key{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.key li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;font-size:15px;line-height:1.3}
+.key li small{display:block;color:var(--mut);font-size:13px}
+.sw{height:6px;border-radius:3px}
+.sw.G{height:22px;background:var(--G);border-radius:4px}
+.ex{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.ex .l{color:var(--ink);font-size:15px}
+.ref{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}.ref p{margin:0 0 8px;font-size:13px;font-weight:600}
+.tl{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.tl input{width:100%;accent-color:var(--P)}
+.ref button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-height:40px;padding:0 8px;cursor:pointer;white-space:nowrap}
+.ref button:hover{border-color:var(--mut)}.ref button:focus-visible,.ts:focus-visible{outline:2px solid var(--P);outline-offset:2px}
+.ctl{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0 6px}.pp{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
+.ctl2{display:flex;gap:4px;align-items:center;margin:4px 0;font-size:12px;color:var(--mut)}.ctl2 button{flex:1;min-height:36px;font-size:12px}.ctl2 span{margin-right:4px}
+.ref button.on{border-color:var(--P);color:var(--P)}
+.ref .lp{font-weight:400;color:var(--mut);font-size:12px;margin:2px 0 8px}.ref .hint{font-weight:400;color:var(--mut);font-size:12px;margin-top:10px}
+.ts{margin-left:auto;font:inherit;font-size:11px;font-weight:600;color:var(--P);background:transparent;border:1px solid currentColor;border-radius:99px;padding:2px 8px;cursor:pointer;font-variant-numeric:tabular-nums}
+section.now h3 b{color:var(--P)}
+.note{margin-top:18px;font-size:13px;color:var(--mut)}
+</style>
+<aside>
+<p class="band">BESTA · Show 90 min #8</p>
+<h1>Apaga el llum</h1>
+<p class="sub">Quién canta cada línea</p>
+<ul class="key">
+<li><span class="sw" style="background:var(--P)"></span><span>Voz principal <small>P</small></span></li>
+<li><span class="sw" style="background:var(--M)"></span><span>Coro · melodía <small>M · la misma melodía que la voz principal</small></span></li>
+<li><span class="sw" style="background:var(--T)"></span><span>Coro · tercera <small>T · una voz por encima que armoniza</small></span></li>
+<li><span class="sw" style="background:var(--S)"></span><span>Solistas del coro <small>S · una persona o una sección del coro</small></span></li>
+<li><span class="sw G"></span><span>Solo piano <small>No canta nadie</small></span></li>
+</ul>
+<div class="ex">Varias rayas = cantan a la vez<br><span class="l P M T">I mai oblidaré…</span><br><br>Raya discontinua = sin letra (uuuh)<br><span class="l M T nl">Uuuh…</span></div>
+<div class="ref"><p>Audio de referencia · 67 BPM</p><p class="lp">Montado con la intro de 2 compases y el interludio del 06b (hecho con el piano de la intro).</p>
+<audio id="au" preload="metadata" src="apaga-el-llum.mp3"></audio>
+<div class="tl"><span id="cur">0:00</span><input id="sk" type="range" min="0" max="312" step="0.1" value="0" aria-label="Posición"><span id="dur">5:11</span></div>
+<div class="ctl">
+<button data-j="-10">−10s</button><button data-j="-5">−5s</button><button id="pp" class="pp">▶</button><button data-j="5">+5s</button><button data-j="10">+10s</button>
+</div>
+<div class="ctl2">
+<button id="bA">Marcar A</button><button id="bB">Marcar B</button><button id="bX">Quitar</button>
+</div>
+<p class="lp" id="lp">Bucle A–B: marca dos puntos y repite ese tramo.</p>
+<div class="ctl2"><span>Velocidad</span><button data-r="0.75">0,75×</button><button data-r="1" class="on">1×</button></div>
+<p class="hint">Teclado: espacio = play/pausa · ← → = 5 s · Pulsa ▶ junto a cada parte para ir a ella en el audio.</p>
+</div>
+<p class="note">Partes 13 a 15: reparto de propuesta. Outro pendiente de definir.</p>
+</aside>
+<style>
+main{columns:3 250px;column-gap:44px}
+section{break-inside:avoid;margin:0 0 26px}
+h3{font-size:13px;font-weight:700;margin:0 0 8px;color:var(--mut);display:flex;gap:8px;align-items:baseline}
+h3 b{color:var(--ink);font-weight:800}
+main p{margin:0 0 9px;font-size:17px;line-height:1.35;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+main p.n1{line-height:1.55}main p.n2{line-height:1.8}main p.n3{line-height:2.05}
+main p i{font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;padding-top:4px}
+.pi{background:var(--G);border-radius:6px;padding:10px 12px;font-size:15px!important;color:var(--mut)}
+.l{--a:transparent;--b:transparent;--c:transparent;--d:transparent;--n:0;
+background:linear-gradient(var(--a),var(--a)) 0 100%/100% 3px no-repeat,linear-gradient(var(--b),var(--b)) 0 calc(100% - 5px)/100% 3px no-repeat,linear-gradient(var(--c),var(--c)) 0 calc(100% - 10px)/100% 3px no-repeat,linear-gradient(var(--d),var(--d)) 0 calc(100% - 15px)/100% 3px no-repeat;
+padding-bottom:calc(var(--n) * 5px + 1px);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.l.nl{font-style:italic;-webkit-mask:none}
+.l.nl.M.T{background:repeating-linear-gradient(90deg,var(--T) 0 8px,transparent 8px 12px) 0 100%/100% 3px no-repeat,repeating-linear-gradient(90deg,var(--M) 0 8px,transparent 8px 12px) 0 calc(100% - 5px)/100% 3px no-repeat}
+/* raya más cercana al texto = voz de más arriba en la leyenda */
+.l.P{--n:1;--a:var(--P)}
+.l.M{--n:1;--a:var(--M)}.l.P.M{--n:2;--a:var(--M);--b:var(--P)}
+.l.T{--n:1;--a:var(--T)}.l.M.T{--n:2;--a:var(--T);--b:var(--M)}.l.P.M.T{--n:3;--a:var(--T);--b:var(--M);--c:var(--P)}
+.l.S{--n:1;--a:var(--S)}
+.l.nl.T{background:repeating-linear-gradient(90deg,var(--T) 0 8px,transparent 8px 12px) 0 100%/100% 3px no-repeat}
+.l.nl.M.T{background:repeating-linear-gradient(90deg,var(--T) 0 8px,transparent 8px 12px) 0 100%/100% 3px no-repeat,repeating-linear-gradient(90deg,var(--M) 0 8px,transparent 8px 12px) 0 calc(100% - 5px)/100% 3px no-repeat}
+@media(max-width:760px){.sheet{grid-template-columns:1fr;gap:28px;padding-bottom:150px}aside{position:static;max-height:none;overflow:visible}
+.ref{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;padding:10px max(4vw,12px) calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+.ref>p,.ref .lp,.ref .hint,.ref .ctl2{display:none}.ref .ctl{margin:6px 0 0}.ref button{min-height:44px}h1{font-size:34px}main{columns:1}}
+@media print{main p.n1{line-height:1.5}main p.n2{line-height:1.75}main p.n3{line-height:2}
+@page{size:A4 landscape;margin:9mm}
+:root{--bg:#fff;--ink:#111;--mut:#555;--G:#eee;color-scheme:light}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{grid-template-columns:150px 1fr;gap:20px;padding:0;max-width:none}
+aside{position:static}h1{font-size:24px}.sub{margin-bottom:14px;font-size:11px}.key{gap:8px}.key li{font-size:11px;grid-template-columns:28px 1fr;gap:6px}.key li small{font-size:9px}
+.ex,.ref{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}.ref p{margin:0 0 8px;font-size:13px;font-weight:600}.ref audio{width:100%;height:40px}
+.note{font-size:9px}.ex .l{font-size:11px}
+main{columns:4;column-gap:20px}section{margin-bottom:10px}h3{font-size:9px;margin-bottom:3px}
+main p{font-size:10.5px;margin-bottom:4px}main p.n1{line-height:1.55}main p.n2{line-height:1.8}main p.n3{line-height:2.05}
+main p i{font-size:8px;padding-top:1px}.pi{font-size:10px!important;padding:5px 8px}}
+</style>
+<main><section><h3><b>00</b> Estribillo inicial · solo coro<button class="ts" data-t="0" title="Ir a este punto del audio">▶ 0:00</button></h3><p class="n1"><span><span class="l M">I mai trobaré una melodia</span></span><i>M</i></p><p class="n1"><span><span class="l M">per cantar-te a l&#x27;oïda i explicar-te el que t&#x27;estimo.</span></span><i>M</i></p><p class="n1"><span><span class="l M">I mai oblidaré el teu somriure</span></span><i>M</i></p><p class="n1"><span><span class="l M">ni haver lluitat fins a l&#x27;últim dia.</span></span><i>M</i></p></section><section><h3><b>01</b> Intro · piano + coro, 2 compases<button class="ts" data-t="32" title="Ir a este punto del audio">▶ 0:32</button></h3><p class="n2"><span><span class="l M T nl">Uuuh… (desde el primer compás)</span></span><i>M·T</i></p></section><section><h3><b>02</b> Verso 1<button class="ts" data-t="54" title="Ir a este punto del audio">▶ 0:54</button></h3><p class="n1"><span><span class="l P">Avui tots sabem</span></span><i>P</i></p><p class="n1"><span><span class="l P">que aquest any els regals estan de més,</span></span><i>P</i></p><p class="n1"><span><span class="l P">que a taula hi ha silencis</span></span><i>P</i></p><p class="n1"><span><span class="l P">que ningú sap omplir.</span></span><i>P</i></p></section><section><h3><b>03</b> Aquesta nit<button class="ts" data-t="67" title="Ir a este punto del audio">▶ 1:07</button></h3><p class="n1"><span><span class="l P">Aquesta nit</span></span><i>P</i></p><p class="n1"><span><span class="l P">moltes persones que estimem no són aquí,</span></span><i>P</i></p><p class="n1"><span><span class="l P">i el temps s&#x27;atura</span></span><i>P</i></p><p class="n1"><span><span class="l P">quan el record ens porta fins a tu.</span></span><i>P</i></p></section><section><h3><b>04</b> Pre-coro 1<button class="ts" data-t="81" title="Ir a este punto del audio">▶ 1:21</button></h3><p class="n3"><span><span class="l P M T">Aquest Nadal</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">el teu seient s&#x27;ha buidat,</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">aquests Nadals ja no són iguals.</span></span><i>P·M·T</i></p></section><section><h3><b>05</b> Estribillo 1<button class="ts" data-t="92" title="Ir a este punto del audio">▶ 1:32</button></h3><p class="n3"><span><span class="l P M T">I mai trobaré una melodia</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">per cantar-te a l&#x27;oïda i explicar-te el que t&#x27;estimo.</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">I mai oblidaré el teu somriure</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">ni haver lluitat fins a l&#x27;últim dia.</span></span><i>P·M·T</i></p></section><section><h3><b>06</b> Sant Andreu · 1.ª vez<button class="ts" data-t="117" title="Ir a este punto del audio">▶ 1:57</button></h3><p class="n3"><span><span class="l P M T">Sant Andreu apaga el llum</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">sense tu.</span></span><i>P·M·T</i></p></section><section><h3><b>06b</b> Interludio · piano, 2 compases<button class="ts" data-t="121" title="Ir a este punto del audio">▶ 2:01</button></h3><p class="pi">Piano solo · el coro se mueve y se coloca en primera línea</p></section><section><h3><b>07</b> Verso 2 · solistas<button class="ts" data-t="143" title="Ir a este punto del audio">▶ 2:23</button></h3><p class="n1"><span><span class="l S">Encara et busco</span></span><i>S</i></p><p class="n1"><span><span class="l S">en els carrers que coneixies bé,</span></span><i>S</i></p><p class="n1"><span><span class="l S">en les finestres obertes,</span></span><i>S</i></p><p class="n1"><span><span class="l S">en les veus que tornen a casa al vespre.</span></span><i>S</i></p></section><section><h3><b>08</b> Ens vas ensenyar<button class="ts" data-t="156" title="Ir a este punto del audio">▶ 2:36</button></h3><p class="n2"><span><span class="l P M">Ens vas ensenyar</span></span><i>P·M</i></p><p class="n2"><span><span class="l P M">a estimar sense fer soroll,</span></span><i>P·M</i></p><p class="n2"><span><span class="l P M">a ser forts en silenci,</span></span><i>P·M</i></p><p class="n2"><span><span class="l P M">a cuidar-nos i a no estar sols.</span></span><i>P·M</i></p></section><section><h3><b>09</b> Pre-coro 2<button class="ts" data-t="170" title="Ir a este punto del audio">▶ 2:50</button></h3><p class="n3"><span><span class="l P M T">Aquest Nadal</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">el temps camina més lent,</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">aquests Nadals ja no són iguals.</span></span><i>P·M·T</i></p></section><section><h3><b>10</b> Estribillo 2<button class="ts" data-t="183" title="Ir a este punto del audio">▶ 3:03</button></h3><p class="n3"><span><span class="l P M T">I mai trobaré una melodia</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">per cantar-te a l&#x27;oïda i explicar-te el que t&#x27;estimo.</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">I mai oblidaré el teu somriure</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">ni haver lluitat fins a l&#x27;últim dia.</span></span><i>P·M·T</i></p></section><section><h3><b>11</b> Sant Andreu · 2.ª vez<button class="ts" data-t="207" title="Ir a este punto del audio">▶ 3:27</button></h3><p class="n3"><span><span class="l P M T">Sant Andreu apaga el llum</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">sense tu.</span></span><i>P·M·T</i></p></section><section><h3><b>12</b> Puente<button class="ts" data-t="215" title="Ir a este punto del audio">▶ 3:35</button></h3><p class="n1"><span><span class="l T nl">Ooh… ooh… (una parte del coro, por debajo, toda la parte)</span></span><i>T</i></p><p class="n2"><span><span class="l P M">Si ens mires des d&#x27;algun lloc,</span></span><i>P·M</i></p><p class="n2"><span><span class="l P M">esperem que sigui en pau,</span></span><i>P·M</i></p><p class="n2"><span><span class="l P M">cuida&#x27;ns com sempre feies</span></span><i>P·M</i></p><p class="n2"><span><span class="l P M">quan el món pesava massa.</span></span><i>P·M</i></p></section><section><h3><b>13</b> Estribillo final<button class="ts" data-t="228" title="Ir a este punto del audio">▶ 3:48</button></h3><p class="n3"><span><span class="l P M T">I mai trobaré una melodia</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">per cantar-te a l&#x27;oïda i explicar-te el que t&#x27;estimo.</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">I mai oblidaré el teu somriure</span></span><i>P·M·T</i></p><p class="n3"><span><span class="l P M T">ni haver lluitat fins a l&#x27;últim dia.</span></span><i>P·M·T</i></p></section><section><h3><b>14</b> Sant Andreu · final<button class="ts" data-t="253" title="Ir a este punto del audio">▶ 4:13</button></h3><p class="n2"><span><span class="l M T">Sant Andreu apaga el llum…</span></span><i>M·T</i></p><p class="n1"><span><span class="l P">però tu hi ets en nosaltres.</span></span><i>P</i></p></section><section><h3><b>15</b> Outro · se repite, número de veces por definir<button class="ts" data-t="263" title="Ir a este punto del audio">▶ 4:23</button></h3><p class="n2"><span><span class="l M T nl">Uuuh… uuuh… (empieza antes y sigue durante «Sant Andreu»)</span></span><i>M·T</i></p><p class="n1"><span><span class="l P">Sant Andreu…</span></span><i>P</i></p><p class="n1"><span><span class="l M">amb tu per sempre.</span></span><i>M</i></p></section></main>
+</div>
+<script>{
+const a=document.getElementById('au'),sk=document.getElementById('sk'),cur=document.getElementById('cur'),dur=document.getElementById('dur'),pp=document.getElementById('pp'),lp=document.getElementById('lp');
+let A=null,B=null;const f=s=>{s=Math.max(0,s|0);return (s/60|0)+':'+String(s%60).padStart(2,'0')};
+const secs=[...document.querySelectorAll('.ts')].map(b=>({t:+b.dataset.t,el:b.closest('section')}));
+a.addEventListener('loadedmetadata',()=>{sk.max=a.duration;dur.textContent=f(a.duration)});
+a.addEventListener('timeupdate',()=>{sk.value=a.currentTime;cur.textContent=f(a.currentTime);
+ if(A!==null&&B!==null&&a.currentTime>=B)a.currentTime=A;
+ let n=null;for(const s of secs)if(a.currentTime>=s.t)n=s.el;document.querySelectorAll('section.now').forEach(e=>e!==n&&e.classList.remove('now'));if(n)n.classList.add('now')});
+a.addEventListener('play',()=>pp.textContent='❚❚');a.addEventListener('pause',()=>pp.textContent='▶');
+const tog=()=>{if(a.paused)a.play().catch(()=>{});else a.pause()};
+pp.addEventListener('click',tog);
+sk.addEventListener('input',()=>{a.currentTime=+sk.value});
+document.querySelectorAll('[data-j]').forEach(b=>b.addEventListener('click',()=>{a.currentTime=Math.max(0,a.currentTime+ +b.dataset.j)}));
+document.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{a.playbackRate=+b.dataset.r;document.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b))}));
+const lab=()=>{lp.textContent=A===null?'Bucle A–B: marca dos puntos y repite ese tramo.':B===null?'A en '+f(A)+' · ahora marca B':'Repitiendo '+f(A)+' – '+f(B)};
+document.getElementById('bA').addEventListener('click',()=>{A=a.currentTime;B=null;lab()});
+document.getElementById('bB').addEventListener('click',()=>{if(A!==null&&a.currentTime>A){B=a.currentTime;a.currentTime=A;a.play().catch(()=>{})}lab()});
+document.getElementById('bX').addEventListener('click',()=>{A=B=null;lab()});
+document.querySelectorAll('.ts').forEach(b=>b.addEventListener('click',()=>{a.currentTime=+b.dataset.t;a.play().catch(()=>{})}));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;
+ if(e.code==='Space'){e.preventDefault();tog()}else if(e.key==='ArrowLeft'){e.preventDefault();a.currentTime=Math.max(0,a.currentTime-5)}else if(e.key==='ArrowRight'){e.preventDefault();a.currentTime+=5}});
+}</script>
+</body></html>
