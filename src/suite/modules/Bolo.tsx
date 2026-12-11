@@ -11,6 +11,7 @@ import { Button, Card, CardTitle, Empty, IconButton, Input, Pill, Progress, Segm
 import { Icon } from "@/components/ui/icons";
 import { NewGig, WEB_OPTIONS, applySoldOut, webMode, webPatch, type WebMode } from "./Bolos";
 import { NotifyButton, gigDraft } from "@/suite/NotifyList";
+import { Datos } from "./BoloDatos";
 import { fromLocalInput, toLocalInput } from "./entradas/shared";
 import { BuyLink, buyLink } from "@/suite/BuyLink";
 import { cx, dateLong, dateShort, daysUntil, eur, gigSub, gigTitle, gigWhen, isPast, monthLong } from "@/lib/format";
@@ -63,24 +64,8 @@ export default function Bolo() {
         {g.guest && <span className="normal-case text-senal">· + {g.guest}</span>}
       </span>}
       title={gigTitle(g)}
-      actions={<>
-        <Segmented size="sm" value={webMode(g)} onChange={m => { patch.run(webPatch(g, m)); toast(WEB_TOAST[m], "ok"); }} options={WEB_OPTIONS} />
-        {g.ticketing !== "ninguna" && !isPast(g.date) && (
-          <Button variant={g.soldOut ? "primary" : "ghost"} aria-pressed={!!g.soldOut} onClick={async () => {
-            const on = !g.soldOut;
-            if (on && !confirm(ev?.salesEnabled ? "¿Marcar sold out? Se cierra la venta de entradas y en la web sale el cartel." : "¿Marcar sold out? En la web sale el cartel en lugar del botón de entradas.")) return;
-            await applySoldOut(g, on, ev);
-            toast(on ? (ev?.salesEnabled ? "Sold out: venta cerrada y cartel en la web" : "Sold out: cartel en la web") : "Quitado el sold out. La venta sigue cerrada: ábrela en entradas si quieres.", "ok");
-          }}>{g.soldOut ? "sold out ✓" : "sold out"}</Button>
-        )}
-        {g.published && !isPast(g.date) && <NotifyButton draft={gigDraft(g, ev)} />}
-        <Button onClick={() => setEditing(true)}><Icon name="editar" size={16} />editar</Button>
-      </>}
+      actions={<Button variant="quiet" onClick={() => setEditing(true)}><Icon name="editar" size={16} />editar todo</Button>}
     >
-      <p className="-mt-3 text-crema/70">{g.venue}{g.address ? ` · ${g.address}` : ""}{g.capacity ? ` · aforo ${g.capacity}` : ""}</p>
-
-      {g.published && g.teaser && <Teaser g={g} onChange={p => patch.run(p)} />}
-      {!(g.published && !g.teaser) && g.status !== "cancelado" && <RevealAt g={g} onChange={p => patch.run(p)} />}
 
       {/* otros bolos */}
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
@@ -100,10 +85,10 @@ export default function Bolo() {
       {tab === "resumen" && (
         <div className="flex flex-wrap gap-4 items-start">
           <div className="flex-[2_1_420px] min-w-0 flex flex-col gap-4">
-            <Schedule g={g} onChange={schedule => patch.run({ schedule })} />
+            <Datos g={g} />
             <Card>
-              <CardTitle>contactos</CardTitle>
-              {g.contacts.length === 0 && <p className="text-sm text-crema/60">Sin contactos todavía. Añádelos desde «editar».</p>}
+              <CardTitle action={<IconButton label="Editar contactos" onClick={() => setEditing(true)} className="size-9 text-crema/55 hover:text-crema"><Icon name="editar" size={15} /></IconButton>}>contactos</CardTitle>
+              {g.contacts.length === 0 && <button type="button" onClick={() => setEditing(true)} className="text-sm text-crema/60 underline">+ añadir contacto</button>}
               <div className="grid gap-3 sm:grid-cols-2">
                 {g.contacts.map((c, i) => (
                   <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-noche">
@@ -115,21 +100,18 @@ export default function Bolo() {
                   </div>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-2 mt-4">
-                {g.feeCents ? <Pill>caché {eur(g.feeCents)}</Pill> : null}
-                {g.deal && <Pill>{g.deal}</Pill>}
-                {g.quoteId && <Link to={`/presupuestos/${g.quoteId}`}><Pill tone="senal">presupuesto {quotes.find(q => q.id === g.quoteId)?.number} <Icon name="flecha" size={14} className="inline align-[-2px]" /></Pill></Link>}
-                {(g.address || g.venue) && <a href={`https://www.google.com/maps/search/${encodeURIComponent(`${g.venue} ${g.address ?? ""} ${g.city}`)}`} target="_blank" rel="noopener"><Pill>cómo llegar <Icon name="externo" size={14} className="inline align-[-2px]" /></Pill></a>}
-              </div>
             </Card>
             <Card>
               <CardTitle>notas</CardTitle>
               <Textarea defaultValue={g.notes ?? ""} rows={4} placeholder="Aparcamiento, camerino, lo que haya que recordar…"
                 onBlur={e => { if (e.target.value !== (g.notes ?? "")) { patch.run({ notes: e.target.value }); toast("Notas guardadas", "ok"); } }} />
             </Card>
+            <Schedule g={g} onChange={schedule => patch.run({ schedule })} />
           </div>
 
           <div className="flex-[1_1_300px] min-w-0 flex flex-col gap-3">
+            <WebCard g={g} ev={ev} onChange={p => patch.run(p)} />
+            {g.published && g.teaser && <Teaser g={g} onChange={p => patch.run(p)} />}
             <Checklist g={g} items={checklist} settings={settings} onChange={p => patch.run(p)}
               onGo={key => key === "presupuesto" ? nav(g.quoteId ? `/presupuestos/${g.quoteId}` : "/presupuestos") : setTab(key as Tab)} />
             <Bandsintown g={g} ev={ev} />
@@ -170,10 +152,16 @@ function Schedule({ g, onChange }: { g: Gig; onChange: (s: Gig["schedule"]) => v
   const [what, setWhat] = useState("");
   const sorted = [...g.schedule].sort((a, b) => a.time.localeCompare(b.time));
   const key = (w: string) => /puertas|besta/i.test(w);
+  /* Plegado: es para el mismo día (prueba, puertas, cena…). Puertas y show ya están en «datos». */
+  const [open, setOpen] = useState(false);
   return (
-    <Card>
-      <CardTitle>el día</CardTitle>
-      <ul>
+    <Card className="py-3">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between gap-3 py-1 text-left">
+        <span className="font-semibold">horarios del día <span className="font-normal text-sm text-crema/55">{g.schedule.length ? `· ${g.schedule.length}` : "· prueba, cena, puertas…"}</span></span>
+        <Icon name={open ? "arriba" : "abajo"} size={16} className="text-crema/55" />
+      </button>
+      {open && <>
+      <ul className="mt-2">
         {sorted.map((s, i) => (
           <li key={i} className="flex items-center gap-4 py-2.5 border-t border-crema/8 group">
             <span className={cx("w-14 font-mono", key(s.what) ? "text-crema" : "text-crema/70")}>{s.time}</span>
@@ -189,6 +177,7 @@ function Schedule({ g, onChange }: { g: Gig; onChange: (s: Gig["schedule"]) => v
         <Input aria-label="Qué pasa" placeholder="prueba de sonido, puertas…" value={what} onChange={e => setWhat(e.target.value)} />
         <Button type="submit">añadir</Button>
       </form>
+      </>}
     </Card>
   );
 }
@@ -322,6 +311,36 @@ function MoneyTab({ g, ev }: { g: Gig; ev?: TicketEvent }) {
       {exp.length > 0 && <p className="text-sm text-crema/60 mt-3">Gastos: {exp.map(e => e.title).join(", ")}.</p>}
       <Link to={`/finanzas?nuevo=1&bolo=${g.id}`} className="inline-block mt-4 text-sm underline">+ añadir gasto a este bolo</Link>
     </Card>
+  );
+}
+
+/* La web y la difusión juntas: cómo sale, sold out, aviso a la lista y desvelar a una hora. */
+function WebCard({ g, ev, onChange }: { g: Gig; ev?: TicketEvent; onChange: (p: Partial<Gig>) => void }) {
+  const toast = useToast();
+  const [reveal, setReveal] = useState(false);
+  const past = isPast(g.date);
+  const canReveal = !(g.published && !g.teaser) && g.status !== "cancelado" && !past;
+  return (
+    <>
+      <Card className="flex flex-col gap-3">
+        <CardTitle className="mb-0">en la web</CardTitle>
+        <Segmented size="sm" value={webMode(g)} onChange={m => { onChange(webPatch(g, m)); toast(WEB_TOAST[m], "ok"); }} options={WEB_OPTIONS} className="self-start" />
+        {g.ticketing !== "ninguna" && !past && (
+          <Toggle checked={!!g.soldOut} className="self-start bg-noche" label="sold out" onChange={async on => {
+            if (on && !confirm(ev?.salesEnabled ? "¿Marcar sold out? Se cierra la venta de entradas y en la web sale el cartel." : "¿Marcar sold out? En la web sale el cartel en lugar del botón de entradas.")) return;
+            await applySoldOut(g, on, ev);
+            toast(on ? (ev?.salesEnabled ? "Sold out: venta cerrada y cartel en la web" : "Sold out: cartel en la web") : "Quitado el sold out. La venta sigue cerrada: ábrela en entradas si quieres.", "ok");
+          }} />
+        )}
+        {(g.published && !past) || (canReveal && !g.revealAt && !reveal) ? (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {g.published && !past && <NotifyButton draft={gigDraft(g, ev)} size="sm" />}
+            {canReveal && !g.revealAt && !reveal && <Button size="sm" variant="quiet" onClick={() => setReveal(true)}><Icon name="reloj" size={14} />desvelar a una hora</Button>}
+          </div>
+        ) : null}
+      </Card>
+      {canReveal && (g.revealAt || reveal) && <RevealAt g={g} onChange={onChange} />}
+    </>
   );
 }
 
@@ -478,7 +497,7 @@ function RevealAt({ g, onChange }: { g: Gig; onChange: (p: Partial<Gig>) => void
   const toast = useToast();
   const [v, setV] = useState(toLocalInput(g.revealAt));
   return (
-    <Card className="mb-4">
+    <Card>
       <CardTitle>desvelar solo</CardTitle>
       {g.revealAt
         ? <p className="text-sm mb-3">Se desvela el <b>{new Date(g.revealAt).toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</b>: pasa a «en la web» con todo (fecha, ciudad y sala) y la web se recompila sola.</p>

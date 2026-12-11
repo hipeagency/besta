@@ -47,6 +47,9 @@ export default function Bolos() {
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<"proximos" | "pasados">("proximos");
   const creating = params.get("nuevo") === "1";
+  /* El lápiz de cada fila: se cambia la fecha (o lo que sea) sin entrar en la ficha. */
+  const [editId, setEditId] = useState<string | null>(null);
+  const editing = gigs.find(g => g.id === editId);
   const upcoming = upcomingGigs(gigs);
   const list = tab === "proximos" ? upcoming : pastGigs(gigs);
 
@@ -76,8 +79,8 @@ export default function Bolos() {
               const done = check.filter(c => c.done).length;
               const soon = tab === "proximos" && g.date && !g.dateTbc && d <= 14;
               return (
-                <li key={g.id}>
-                  <Link to={`/bolos/${g.id}`} className={cx("flex items-center gap-4 rounded-[18px] bg-tubo hover:bg-tubo-alto p-3 pr-4 sm:pr-5", g.status === "cancelado" && "opacity-60")}>
+                <li key={g.id} className="relative">
+                  <Link to={`/bolos/${g.id}`} className={cx("flex items-center gap-4 rounded-[18px] bg-tubo hover:bg-tubo-alto p-3 pr-16", g.status === "cancelado" && "opacity-60")}>
                     <span className={cx("w-14 h-[60px] shrink-0 rounded-2xl grid place-items-center content-center leading-none", soon ? "bg-senal text-noche" : "bg-noche")}>
                       <span className="text-[22px] font-bold">{g.date && !g.dateTbc ? dayNum(g.date) : "—"}</span>
                       <span className={cx("font-mono text-[10px] mt-1", soon ? "text-noche/70" : "text-crema/60")}>{g.date ? mon(g.date) : "s/f"}</span>
@@ -102,8 +105,9 @@ export default function Bolos() {
                       {g.ticketing === "propia" && ev && <Pill tone={ev.salesEnabled ? "senal" : "mute"} dot={ev.salesEnabled}>{ev.salesEnabled ? "a la venta" : "venta cerrada"}</Pill>}
                       <Pill>{!g.published ? "oculto" : g.teaser ? "por desvelar" : "en la web"}</Pill>
                     </span>
-                    <Icon name="flecha" size={16} className="shrink-0 text-crema/40" />
                   </Link>
+                  <IconButton label={`Editar ${gigTitle(g)}`} onClick={() => setEditId(g.id)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-crema/60 hover:text-crema"><Icon name="editar" size={17} /></IconButton>
                 </li>
               );
             })}
@@ -111,6 +115,7 @@ export default function Bolos() {
         </section>
       ))}
       <NewGig open={creating} onClose={() => setParams({})} />
+      {editing && <NewGig open onClose={() => setEditId(null)} gig={editing} />}
     </Page>
   );
 }
@@ -140,43 +145,6 @@ export function NewGig({ open, onClose, gig }: { open: boolean; onClose: () => v
   const [f, setF] = useState<Gig>(gig ?? blank);
   useEffect(() => { if (open) setF(gig ?? blank); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof Gig>(k: K, v: Gig[K]) => setF(x => ({ ...x, [k]: v }));
-  // La fecha va en dos: mes y año por un lado, día por otro. Sin día, dateTbc.
-  const ym = f.date.slice(0, 7);
-  const day = f.date && !f.dateTbc ? f.date.slice(8, 10) : "";
-  // Mes y año con dos desplegables: <input type="month"> no existe en Safari ni Firefox (sale un texto que no deja escribir).
-  const [yDraft, setYDraft] = useState("");
-  useEffect(() => { if (open) setYDraft(""); }, [open]);
-  const curY = new Date().getFullYear();
-  const year = ym.slice(0, 4) || yDraft;
-  const month = ym.slice(5, 7);
-  const years = Array.from(new Set([curY - 1, curY, curY + 1, curY + 2, curY + 3, ...(year ? [Number(year)] : [])])).sort();
-  const pickMonth = (m: string) => {
-    if (!m) { setDate("", ""); return; }
-    // Sin año elegido: el próximo que toque (si el mes ya pasó este año, el siguiente).
-    const y = year || String(Number(m) < new Date().getMonth() + 1 ? curY + 1 : curY);
-    setDate(`${y}-${m}`, day);
-  };
-  const pickYear = (y: string) => {
-    setYDraft(y);
-    if (!y) { setDate("", ""); return; }
-    if (month) setDate(`${y}-${month}`, day);
-  };
-  const setDate = (m: string, d: string) => setF(x => ({
-    ...x,
-    date: !m ? "" : d ? `${m}-${d > monthEnd(m).slice(8) ? monthEnd(m).slice(8) : d}` : monthEnd(m),
-    dateTbc: m && !d ? true : undefined,
-  }));
-  type DateMode = "dia" | "mes" | "sin";
-  const [dateMode, setDateMode] = useState<DateMode>("dia");
-  useEffect(() => { if (open) { const g0 = gig ?? blank; setDateMode(!g0.date ? (gig ? "sin" : "dia") : g0.dateTbc ? "mes" : "dia"); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const changeDateMode = (m: DateMode) => {
-    setDateMode(m);
-    if (m === "sin") setF(x => ({ ...x, date: "", dateTbc: undefined }));
-    // De «con día» a «solo el mes»: se queda el mes de la fecha que hubiera.
-    else if (m === "mes" && f.date) setDate(f.date.slice(0, 7), "");
-    // De «solo el mes» a «con día»: el día se elige en el calendario.
-    else if (m === "dia" && f.dateTbc) setF(x => ({ ...x, date: "", dateTbc: undefined }));
-  };
   const setContact = (i: number, c: Partial<Contact>) => set("contacts", f.contacts.map((x, j) => (j === i ? { ...x, ...c } : x)));
 
   async function submit(e: React.FormEvent) {
@@ -210,31 +178,9 @@ export function NewGig({ open, onClose, gig }: { open: boolean; onClose: () => v
           <span className="text-xs text-crema/55">{WEB_HINT[webMode(f)]}</span>
         </div>
         <p className="-mb-1 text-xs text-crema/55">Pon lo que sepáis: con un dato basta. Lo que falte sale «por confirmar».</p>
-        {/* Fecha: con día (calendario del móvil), solo el mes, o sin fecha todavía. */}
         <div className="flex flex-col gap-2">
           <span className="text-[13px] text-crema/75" id="gig-when">fecha</span>
-          <div role="group" aria-labelledby="gig-when" className="self-start">
-            <Segmented size="sm" value={dateMode} onChange={changeDateMode} options={[
-              { value: "dia", label: "con día" }, { value: "mes", label: "solo el mes" }, { value: "sin", label: "sin fecha" },
-            ]} />
-          </div>
-          {dateMode === "dia" && (
-            <Input type="date" aria-label="Fecha del bolo" value={f.date && !f.dateTbc ? f.date : ""}
-              onChange={e => setF(x => ({ ...x, date: e.target.value, dateTbc: undefined }))} className="max-w-[240px]" />
-          )}
-          {dateMode === "mes" && (
-            <div className="grid grid-cols-[1.4fr_1fr] gap-3 max-w-[360px]">
-              <Select aria-label="Mes" value={month} onChange={e => pickMonth(e.target.value)}>
-                <option value="">mes…</option>
-                {MONTHS.map((n, i) => <option key={n} value={String(i + 1).padStart(2, "0")}>{n}</option>)}
-              </Select>
-              <Select aria-label="Año" value={year} onChange={e => pickYear(e.target.value)}>
-                <option value="">año…</option>
-                {years.map(y => <option key={y} value={String(y)}>{y}</option>)}
-              </Select>
-            </div>
-          )}
-          <span className="text-xs text-crema/55">{dateMode === "dia" ? "Toca para abrir el calendario." : dateMode === "mes" ? "Sale «mes y año · día por confirmar». Cuando sepáis el día, cambia a «con día»." : "Sale «fecha por confirmar»."}</span>
+          <GigDate key={String(open)} labelledBy="gig-when" date={f.date} dateTbc={f.dateTbc} init={gig ?? { date: "" }} onChange={d => setF(x => ({ ...x, ...d }))} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="puertas">{id => <Input id={id} type="time" value={f.doors ?? ""} onChange={e => set("doors", e.target.value || undefined)} />}</Field>
@@ -318,6 +264,75 @@ export function NewGig({ open, onClose, gig }: { open: boolean; onClose: () => v
         {gig && <Button type="button" variant="quiet" className="self-start" onClick={del} disabled={remove.pending}>borrar bolo</Button>}
       </form>
     </Sheet>
+  );
+}
+
+/* La fecha de un bolo: con día (calendario del móvil), solo el mes, o sin
+   fecha todavía. La usan el formulario entero y el lápiz de la ficha. */
+type DateMode = "dia" | "mes" | "sin";
+export function GigDate({ date, dateTbc, onChange, init, labelledBy }: {
+  date: string; dateTbc?: boolean; onChange: (d: { date: string; dateTbc?: boolean }) => void; labelledBy?: string;
+  /* De dónde sale el modo al abrir (el formulario se vacía después de pintarse). Un bolo nuevo empieza en «con día». */
+  init?: { id?: string; date: string; dateTbc?: boolean };
+}) {
+  const i0 = init ?? { id: "x", date, dateTbc };
+  const [mode, setMode] = useState<DateMode>(!i0.date ? (i0.id ? "sin" : "dia") : i0.dateTbc ? "mes" : "dia");
+  // Mes y año con dos desplegables: <input type="month"> no existe en Safari ni Firefox (sale un texto que no deja escribir).
+  const [yDraft, setYDraft] = useState("");
+  const ym = date.slice(0, 7);
+  const day = date && !dateTbc ? date.slice(8, 10) : "";
+  const curY = new Date().getFullYear();
+  const year = ym.slice(0, 4) || yDraft;
+  const month = ym.slice(5, 7);
+  const years = Array.from(new Set([curY - 1, curY, curY + 1, curY + 2, curY + 3, ...(year ? [Number(year)] : [])])).sort();
+  const setDate = (m: string, d: string) => onChange({
+    date: !m ? "" : d ? `${m}-${d > monthEnd(m).slice(8) ? monthEnd(m).slice(8) : d}` : monthEnd(m),
+    dateTbc: m && !d ? true : undefined,
+  });
+  const pickMonth = (m: string) => {
+    if (!m) { setDate("", ""); return; }
+    // Sin año elegido: el próximo que toque (si el mes ya pasó este año, el siguiente).
+    const y = year || String(Number(m) < new Date().getMonth() + 1 ? curY + 1 : curY);
+    setDate(`${y}-${m}`, day);
+  };
+  const pickYear = (y: string) => {
+    setYDraft(y);
+    if (!y) { setDate("", ""); return; }
+    if (month) setDate(`${y}-${month}`, day);
+  };
+  const changeMode = (m: DateMode) => {
+    setMode(m);
+    if (m === "sin") onChange({ date: "", dateTbc: undefined });
+    // De «con día» a «solo el mes»: se queda el mes de la fecha que hubiera.
+    else if (m === "mes" && date) setDate(date.slice(0, 7), "");
+    // De «solo el mes» a «con día»: el día se elige en el calendario.
+    else if (m === "dia" && dateTbc) onChange({ date: "", dateTbc: undefined });
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="group" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : "Fecha"} className="self-start">
+        <Segmented size="sm" value={mode} onChange={changeMode} options={[
+          { value: "dia", label: "con día" }, { value: "mes", label: "solo el mes" }, { value: "sin", label: "sin fecha" },
+        ]} />
+      </div>
+      {mode === "dia" && (
+        <Input type="date" aria-label="Fecha del bolo" value={date && !dateTbc ? date : ""}
+          onChange={e => onChange({ date: e.target.value, dateTbc: undefined })} className="max-w-[240px]" />
+      )}
+      {mode === "mes" && (
+        <div className="grid grid-cols-[1.4fr_1fr] gap-3 max-w-[360px]">
+          <Select aria-label="Mes" value={month} onChange={e => pickMonth(e.target.value)}>
+            <option value="">mes…</option>
+            {MONTHS.map((n, i) => <option key={n} value={String(i + 1).padStart(2, "0")}>{n}</option>)}
+          </Select>
+          <Select aria-label="Año" value={year} onChange={e => pickYear(e.target.value)}>
+            <option value="">año…</option>
+            {years.map(y => <option key={y} value={String(y)}>{y}</option>)}
+          </Select>
+        </div>
+      )}
+      <span className="text-xs text-crema/55">{mode === "dia" ? "Toca para abrir el calendario." : mode === "mes" ? "Sale «mes y año · día por confirmar». Cuando sepáis el día, cambia a «con día»." : "Sale «fecha por confirmar»."}</span>
+    </div>
   );
 }
 
