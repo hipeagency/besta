@@ -9,9 +9,9 @@ import { type CheckItem, commonTasks, eventStats, gigChecklist, setlistMinutes, 
 import type { Gig, Settings, Task, TicketEvent } from "@/data/types";
 import { Button, Card, CardTitle, Empty, IconButton, Input, Pill, Progress, Segmented, Select, Sheet, Stat, Textarea, Toggle, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
-import { NewGig, WEB_OPTIONS, applySoldOut, webMode, webPatch, type WebMode } from "./Bolos";
+import { WEB_OPTIONS, applySoldOut, webMode, webPatch, type WebMode } from "./Bolos";
 import { NotifyButton, gigDraft } from "@/suite/NotifyList";
-import { Datos } from "./BoloDatos";
+import { BorrarBolo, Cartel, Contactos, Datos } from "./BoloDatos";
 import { fromLocalInput, toLocalInput } from "./entradas/shared";
 import { BuyLink, buyLink } from "@/suite/BuyLink";
 import { cx, dateLong, dateShort, daysUntil, eur, gigSub, gigTitle, gigWhen, isPast, monthLong } from "@/lib/format";
@@ -41,7 +41,6 @@ export default function Bolo() {
   const tab: Tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "resumen";
   const setTab = (t: Tab) => setParams(t === "resumen" ? {} : { tab: t }, { replace: true });
   const nav = useNavigate();
-  const [editing, setEditing] = useState(false);
   const patch = useAction((p: Partial<Gig>) => api.update("gigs", id!, p));
 
   const g = gigs.find(x => x.id === id);
@@ -50,7 +49,9 @@ export default function Bolo() {
 
   const ev = events.find(e => e.gigId === g.id);
   const checklist = gigChecklist(g, { quotes, riders, events, setlists, settings });
-  const strip = [...upcomingGigs(gigs)].slice(0, 6);
+  /* Todos los próximos (y este, si ya pasó), en pastillas pequeñas para que quepan. */
+  const upcoming = upcomingGigs(gigs);
+  const strip = upcoming.some(x => x.id === g.id) ? upcoming : [g, ...upcoming];
   const d = daysUntil(g.date);
 
   return (
@@ -58,24 +59,24 @@ export default function Bolo() {
       back={{ to: "/bolos", label: "bolos" }}
       kicker={<span className="flex flex-wrap items-center gap-2">
         <Pill tone={g.status === "confirmado" ? "solid" : "mute"}>{g.status}</Pill>
-        <span>{!g.date ? "FECHA POR CONFIRMAR" : g.dateTbc ? `${monthLong(g.date).toUpperCase()} · DÍA POR CONFIRMAR` : `${dateLong(g.date).toUpperCase()}${!isPast(g.date) ? ` · ${d === 0 ? "HOY" : `EN ${d} DÍAS`}` : " · PASADO"}`}{g.date && !g.time ? " · HORA POR CONFIRMAR" : ""}</span>
+        <span>{!g.date ? "FECHA POR CONFIRMAR" : g.dateTbc ? `${monthLong(g.date).toUpperCase()} · DÍA POR CONFIRMAR` : `${dateLong(g.date).toUpperCase()}${!isPast(g.date) ? ` · ${d === 0 ? "HOY" : d === 1 ? "MAÑANA" : `EN ${d} DÍAS`}` : " · PASADO"}`}{g.date && !g.time ? " · HORA POR CONFIRMAR" : ""}</span>
         {gigSub(g) && <span className="normal-case">· {gigSub(g)}</span>}
         {g.acoustic && <span className="normal-case">· acústico</span>}
         {g.guest && <span className="normal-case text-senal">· + {g.guest}</span>}
       </span>}
       title={gigTitle(g)}
-      actions={<Button variant="quiet" onClick={() => setEditing(true)}><Icon name="editar" size={16} />editar todo</Button>}
     >
 
       {/* otros bolos */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+      <nav aria-label="Otros bolos" className="flex flex-wrap gap-1.5">
         {strip.map(x => (
-          <Link key={x.id} to={`/bolos/${x.id}`} className={cx("shrink-0 min-w-[130px] px-3.5 py-2.5 rounded-2xl border flex flex-col", x.id === g.id ? "border-senal bg-tubo" : "border-crema/12 hover:border-crema/30")}>
-            <span className={cx("font-mono text-[11px]", x.id === g.id ? "text-senal" : "text-crema/60")}>{dateShort(x.date).toUpperCase()}</span>
-            <span className="font-medium">{x.city}</span>
+          <Link key={x.id} to={`/bolos/${x.id}`} aria-current={x.id === g.id ? "page" : undefined}
+            className={cx("h-8 px-3 rounded-full border inline-flex items-center gap-1.5 text-sm whitespace-nowrap", x.id === g.id ? "border-senal bg-tubo" : "border-crema/12 hover:border-crema/30", x.status === "cancelado" && "opacity-50")}>
+            <span className={cx("font-mono text-[11px]", x.id === g.id ? "text-senal" : "text-crema/55")}>{x.date ? (x.dateTbc ? monthLong(x.date).split(" ")[0].slice(0, 3) : dateShort(x.date)) : "s/f"}</span>
+            <span className="font-medium">{gigTitle(x)}</span>
           </Link>
         ))}
-      </div>
+      </nav>
 
       <Segmented value={tab} onChange={setTab} className="self-start" options={[
         { value: "resumen", label: "resumen" }, { value: "entradas", label: "entradas" }, { value: "setlist", label: "setlist" },
@@ -86,30 +87,18 @@ export default function Bolo() {
         <div className="flex flex-wrap gap-4 items-start">
           <div className="flex-[2_1_420px] min-w-0 flex flex-col gap-4">
             <Datos g={g} />
-            <Card>
-              <CardTitle action={<IconButton label="Editar contactos" onClick={() => setEditing(true)} className="size-9 text-crema/55 hover:text-crema"><Icon name="editar" size={15} /></IconButton>}>contactos</CardTitle>
-              {g.contacts.length === 0 && <button type="button" onClick={() => setEditing(true)} className="text-sm text-crema/60 underline">+ añadir contacto</button>}
-              <div className="grid gap-3 sm:grid-cols-2">
-                {g.contacts.map((c, i) => (
-                  <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-noche">
-                    <span className="min-w-0"><span className="block font-mono text-[11px] tracking-wider text-crema/60">{c.role.toUpperCase()}</span><span className="block truncate">{c.name}</span></span>
-                    <span className="flex gap-1.5 shrink-0">
-                      {c.email && <a href={`mailto:${c.email}`} aria-label={`Escribir a ${c.name}`} title={c.email} className="h-10 px-3 rounded-full bg-tubo grid place-items-center font-mono text-xs">@</a>}
-                      {c.phone && <a href={`tel:${c.phone}`} aria-label={`Llamar a ${c.name}`} title={c.phone} className="size-10 rounded-full bg-tubo grid place-items-center"><Icon name="telefono" size={17} /></a>}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
+            <Contactos g={g} />
             <Card>
               <CardTitle>notas</CardTitle>
               <Textarea defaultValue={g.notes ?? ""} rows={4} placeholder="Aparcamiento, camerino, lo que haya que recordar…"
                 onBlur={e => { if (e.target.value !== (g.notes ?? "")) { patch.run({ notes: e.target.value }); toast("Notas guardadas", "ok"); } }} />
             </Card>
             <Schedule g={g} onChange={schedule => patch.run({ schedule })} />
+            <BorrarBolo g={g} ev={ev} />
           </div>
 
           <div className="flex-[1_1_300px] min-w-0 flex flex-col gap-3">
+            <Cartel g={g} />
             <WebCard g={g} ev={ev} onChange={p => patch.run(p)} />
             {g.published && g.teaser && <Teaser g={g} onChange={p => patch.run(p)} />}
             <Checklist g={g} items={checklist} settings={settings} onChange={p => patch.run(p)}
@@ -132,7 +121,6 @@ export default function Bolo() {
       {tab === "merch" && <MerchTab g={g} />}
       {tab === "dinero" && <MoneyTab g={g} ev={ev} />}
 
-      <NewGig open={editing} onClose={() => setEditing(false)} gig={g} />
     </Page>
   );
 }
