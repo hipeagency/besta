@@ -7,6 +7,7 @@ import { api } from "@/data/api";
 import type { Gig } from "@/data/types";
 import { dateLabel, isPast } from "@/lib/format";
 import { SubscribeForm } from "./Subscribe";
+import { GigShell as Shell, HomeLink } from "./Poster";
 
 const idFromUrl = () => decodeURIComponent(location.pathname.match(/^\/bolo\/([^/]+)/)?.[1] ?? "");
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -33,18 +34,17 @@ export default function GigPage() {
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([g.venue, g.address, g.city].filter(Boolean).join(", "))}` : "";
 
   return (
-    <Shell>
-      {g.poster && <img src={g.poster} alt={`Cartel de besta en ${g.city}`} className="w-full rounded-2xl" />}
+    <Shell poster={g.poster} alt={`Cartel de besta en ${g.city}`}>
       <p className="font-mono text-senal tracking-wider text-sm uppercase">{when}{g.doors ? ` · puertas ${g.doors}` : ""}</p>
-      <h1 className="text-4xl font-extrabold tracking-[-.02em] leading-none">besta en {g.city || "ciudad por confirmar"}</h1>
-      {extra && <p className="text-xl font-semibold text-senal -mt-2">{extra}</p>}
-      <p className="text-crema/80">{place}</p>
+      <h1 className="text-4xl lg:text-6xl font-extrabold tracking-[-.02em] leading-none">besta en {g.city || "ciudad por confirmar"}</h1>
+      {extra && <p className="text-xl lg:text-2xl font-semibold text-senal -mt-2">{extra}</p>}
+      <p className="text-crema/80 lg:text-lg">{place}</p>
       {maps && <a href={maps} target="_blank" rel="noopener" className="text-sm text-crema/80 underline underline-offset-2 -mt-3">📍 {g.address || `${g.venue}, ${g.city}`}</a>}
 
       {past ? <p className="rounded-2xl bg-crema/10 p-4">Este concierto ya pasó. ¡Gracias a quien vino!</p>
         : g.soldOut ? <p className="rounded-2xl bg-crema text-noche p-4 font-semibold">Agotado.</p>
-        : g.ticketing === "propia" && eventId ? <a href={`/concierto/${encodeURIComponent(eventId)}/`} className="h-12 rounded-full bg-senal text-noche font-semibold grid place-items-center">entradas</a>
-        : g.ticketing === "externa" && g.externalUrl ? <a href={g.externalUrl} target="_blank" rel="noopener" className="h-12 rounded-full bg-senal text-noche font-semibold grid place-items-center">entradas</a>
+        : g.ticketing === "propia" && eventId ? <a href={`/concierto/${encodeURIComponent(eventId)}/`} className="h-12 lg:h-14 lg:max-w-sm rounded-full bg-senal text-noche font-semibold lg:text-lg grid place-items-center">entradas</a>
+        : g.ticketing === "externa" && g.externalUrl ? <a href={g.externalUrl} target="_blank" rel="noopener" className="h-12 lg:h-14 lg:max-w-sm rounded-full bg-senal text-noche font-semibold lg:text-lg grid place-items-center">entradas</a>
         : g.ticketing === "ninguna" ? <p className="rounded-2xl bg-crema/10 p-4 text-center"><span className="font-semibold text-senal">Entrada gratuita.</span> No hace falta entrada: ven directamente.</p>
         : <div className="flex flex-col gap-2"><p className="text-2xl font-bold">entradas próximamente</p><p className="text-crema/80">Apúntate y te avisamos cuando salgan.</p><SubscribeForm source="pagina-bolo" initial={["fechas"]} compact /></div>}
       <HomeLink />
@@ -52,13 +52,3 @@ export default function GigPage() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="max-w-[560px] mx-auto px-5 py-12 flex flex-col gap-5 min-h-dvh">
-      <a href="/" className="logo-crop w-24"><img src="/img/logo-crema.png" alt="besta" /></a>
-      {children}
-    </main>
-  );
-}
-
-const HomeLink = () => <a href="/#directo" className="text-sm underline text-crema/70">ver todos los conciertos</a>;

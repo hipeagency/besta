@@ -121,11 +121,12 @@ export const supabaseApi = {
   },
 
   // ---------- entradas ----------
-  async publicTickets(eventId: ID): Promise<{ stock: Stock; selling: boolean; types: (TicketType & { stock: Stock })[]; notice?: string; docs?: EventDoc[] }> {
+  async publicTickets(eventId: ID): Promise<{ stock: Stock; selling: boolean; types: (TicketType & { stock: Stock })[]; notice?: string; docs?: EventDoc[]; image?: string }> {
     // Del enlace del concierto (vale también para la venta privada, que no sale en public_site).
     const p = await supabaseApi.publicEvent(eventId);
     const ev = p && "event" in p ? p.event : undefined;
-    return { stock: ev?.stock ?? "agotado", selling: !!ev?.selling, types: ev?.types ?? [], notice: ev?.notice, docs: ev?.docs };
+    const image = p && "gig" in p ? p.gig.poster || ev?.image : undefined;
+    return { stock: ev?.stock ?? "agotado", selling: !!ev?.selling, types: ev?.types ?? [], notice: ev?.notice, docs: ev?.docs, image };
   },
   async publicGig(gigId: ID): Promise<{ gig: Gig; eventId?: ID } | null> {
     const { data, error } = await sb().rpc("public_gig_page", { gid: gigId });

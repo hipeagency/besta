@@ -12,6 +12,7 @@ import { dateLabel } from "@/lib/format";
 import { ToastProvider } from "@/components/ui";
 import { TicketDrawer, type IslandEvent } from "./WebIslands";
 import { SubscribeForm } from "./Subscribe";
+import { GigShell as Shell, HomeLink } from "./Poster";
 
 const idFromUrl = () => decodeURIComponent(location.pathname.match(/^\/concierto\/([^/]+)/)?.[1] ?? new URL(location.href).searchParams.get("e") ?? "");
 
@@ -52,12 +53,11 @@ export default function ConcertPage() {
 
   return (
     <ToastProvider>
-      <Shell>
-        <img src={image} alt={`Cartel de besta en ${g.city}`} className="w-full rounded-2xl" />
+      <Shell poster={image} alt={`Cartel de besta en ${g.city}`}>
         <p className="font-mono text-senal tracking-wider text-sm">{when}</p>
-        <h1 className="text-4xl font-extrabold tracking-[-.02em] leading-none">besta en {g.city}</h1>
-        {(g.acoustic || g.guest) && <p className="text-xl font-semibold text-senal -mt-2">{[g.acoustic ? "en acústico" : "", g.guest ? `+ ${g.guest}` : ""].filter(Boolean).join(" · ")}</p>}
-        <p className="text-crema/80">{[g.event, g.venue].filter(Boolean).join(" · ")}</p>
+        <h1 className="text-4xl lg:text-6xl font-extrabold tracking-[-.02em] leading-none">besta en {g.city}</h1>
+        {(g.acoustic || g.guest) && <p className="text-xl lg:text-2xl font-semibold text-senal -mt-2">{[g.acoustic ? "en acústico" : "", g.guest ? `+ ${g.guest}` : ""].filter(Boolean).join(" · ")}</p>}
+        <p className="text-crema/80 lg:text-lg">{[g.event, g.venue].filter(Boolean).join(" · ")}</p>
         {(g.venue || g.address) && (
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([g.venue, g.address, g.city].filter(Boolean).join(", "))}`}
             target="_blank" rel="noopener" className="text-sm text-crema/80 underline underline-offset-2">📍 {g.address || `${g.venue}, ${g.city}`}</a>
@@ -65,7 +65,7 @@ export default function ConcertPage() {
         {soldOut ? (
           <p className="rounded-2xl bg-crema text-noche p-4 font-semibold">Agotado.</p>
         ) : buyable ? (
-          <button type="button" onClick={() => setOpen(true)} className="h-12 rounded-full bg-senal text-noche font-semibold">comprar entradas</button>
+          <button type="button" onClick={() => setOpen(true)} className="h-12 lg:h-14 lg:max-w-sm rounded-full bg-senal text-noche font-semibold lg:text-lg">comprar entradas</button>
         ) : (
           <>
             <p className="text-2xl font-bold">entradas aún no disponibles</p>
@@ -80,16 +80,6 @@ export default function ConcertPage() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="max-w-[520px] mx-auto px-5 py-12 flex flex-col gap-5 min-h-dvh">
-      <a href="/" className="logo-crop w-24"><img src="/img/logo-crema.png" alt="besta" /></a>
-      {children}
-    </main>
-  );
-}
-
-const HomeLink = () => <a href="/#directo" className="text-sm underline text-crema/70">ver todos los conciertos</a>;
 
 function Notify() {
   return (

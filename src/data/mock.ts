@@ -163,7 +163,7 @@ export const mockApi = {
 
   // ---------- entradas ----------
   /* Tipos a la venta online con lo que queda de cada uno (lo de la web). */
-  async publicTickets(eventId: ID): Promise<{ stock: Stock; selling: boolean; types: (TicketType & { stock: Stock })[]; notice?: string; docs?: EventDoc[] }> {
+  async publicTickets(eventId: ID): Promise<{ stock: Stock; selling: boolean; types: (TicketType & { stock: Stock })[]; notice?: string; docs?: EventDoc[]; image?: string }> {
     const d = load();
     const ev = d.events.find(e => e.id === eventId);
     if (!ev) return { stock: "agotado", selling: false, types: [] };
@@ -171,7 +171,8 @@ export const mockApi = {
     const taken = takenByType(ev.id, d.orders, d.tickets);
     const types = eventTypes(ev).filter(t => t.active)
       .map(t => ({ ...t, stock: t.channel === "puerta" ? undefined as unknown as Stock : stockLevel(typeLeft(t, taken, free), t.limit ?? ev.capacity) }));
-    return tick({ stock: stockLevel(free, ev.capacity), selling: false, types, notice: ev.notice, docs: ev.docs });
+    const g = d.gigs.find(x => x.id === ev.gigId);
+    return tick({ stock: stockLevel(free, ev.capacity), selling: false, types, notice: ev.notice, docs: ev.docs, image: g?.poster || ev.image });
   },
 
   /* La página de un bolo (como besta.public_gig_page). */

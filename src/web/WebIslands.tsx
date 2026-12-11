@@ -11,6 +11,7 @@ import { radioAudio } from "./content";
 import Cookies from "./Cookies";
 import { Captcha, useCaptcha } from "./Captcha";
 import { EventNotice } from "./EventNotice";
+import { PosterLightbox } from "./Poster";
 import { Button, Field, Input, Modal, Stepper, Textarea, ToastProvider, useToast } from "@/components/ui";
 import { cx, dateLabel, eur } from "@/lib/format";
 import { Icon } from "@/components/ui/icons";
@@ -105,9 +106,12 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
   const captcha = useCaptcha();
   // Lo de la web compilada mientras llega lo de ahora (se puede haber cambiado después).
   const [info, setInfo] = useState<{ notice?: string; docs?: EventDoc[] }>({ notice: ev.notice, docs: ev.docs });
+  // La foto del bolo: la de la web compilada hasta que llega la de ahora (el cartel se puede subir después).
+  const [image, setImage] = useState(ev.image);
+  const [poster, setPoster] = useState(false);
 
   useEffect(() => {
-    api.publicTickets(ev.id).then(r => { setStock(r.stock); setSelling(r.selling); if (r.types.length) setTypes(r.types); setInfo({ notice: r.notice, docs: r.docs }); }).catch(() => setStock(null)).finally(() => setLoaded(true));
+    api.publicTickets(ev.id).then(r => { setStock(r.stock); setSelling(r.selling); if (r.types.length) setTypes(r.types); setInfo({ notice: r.notice, docs: r.docs }); if (r.image) setImage(r.image); }).catch(() => setStock(null)).finally(() => setLoaded(true));
   }, [ev.id]);
 
   // Con la compra abierta, la dirección es la del concierto: se puede copiar o
@@ -171,13 +175,16 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
         className="relative w-full h-[94dvh] overflow-y-auto bg-tubo rounded-t-3xl border-t border-crema/12 anim-sheet flex flex-col">
         {/* Desde abajo y a todo el ancho; el contenido, centrado y legible. */}
         <div className="vig relative h-[180px] sm:h-[300px] shrink-0 overflow-hidden">
-          {/* El cartel entero (suele ser vertical) sobre él mismo difuminado. */}
-          <img src={ev.image} alt="" aria-hidden="true" className="absolute inset-0 size-full object-cover blur-2xl scale-110 opacity-60" />
-          <img src={ev.image} alt={`Cartel de besta en ${ev.city}`} className="relative size-full object-contain" />
-          <div className="scan absolute inset-0" />
+          {/* La foto del bolo de fondo, a sangre; al pulsarla, el cartel entero. */}
+          <button type="button" onClick={() => setPoster(true)} aria-label="Ver el cartel" className="absolute inset-0 cursor-zoom-in">
+            <img src={image} alt={`Cartel de besta en ${ev.city}`} className="size-full object-cover" />
+          </button>
+          <div className="scan absolute inset-0 pointer-events-none" />
           <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()}`} />
           <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute top-3.5 right-3.5 size-11 rounded-full bg-noche text-xl">×</button>
         </div>
+
+        {poster && <PosterLightbox src={image} alt={`Cartel de besta en ${ev.city}`} onClose={() => setPoster(false)} />}
 
         {step === "form" ? (
           <form onSubmit={pay} className="w-full max-w-[640px] mx-auto px-6 sm:px-7 pt-6 pb-10 flex flex-col gap-5">
