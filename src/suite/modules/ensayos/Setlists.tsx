@@ -119,7 +119,7 @@ export function SetlistEditor() {
                   {it.type === "song" ? <>
                     <span className="w-6 font-mono text-sm text-crema/55">{n}</span>
                     <span className="flex-1 min-w-0">
-                      {s ? <Link to={`/ensayos/${s.id}`} className="block truncate hover:text-senal-suave">{s.title}</Link> : <span className="text-crema/50">canción borrada</span>}
+                      {s ? <Link to={`/ensayos/${s.id}?sl=${sl.id}`} className="block truncate hover:text-senal-suave">{s.title}</Link> : <span className="text-crema/50">canción borrada</span>}
                       {s && <span className="block truncate text-xs text-crema/55">{s.artist}</span>}
                     </span>
                     <span className="font-mono text-sm text-crema/75 w-10 text-right">{s ? displayKey(s.key, 0, latin) : ""}</span>

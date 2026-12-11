@@ -12,20 +12,21 @@ import { Button, Field, IconButton, Input, Modal, Segmented, Sheet, Textarea, To
 import { Icon } from "@/components/ui/icons";
 import { cx } from "@/lib/format";
 import { chordsIn, guessKey, isChordLine, linesToText, parseChordText, useView } from "./lib";
-import { sx, updateSong, type SongAudio, type SongLink } from "./extra";
+import { sectionTimes, sx, updateSong, type SongAudio, type SongLink } from "./extra";
 import { MaterialEditor } from "./Material";
 import { ChordPalette, ChordPlacer } from "./ChordPlacer";
 
-interface Draft { id: ID; name: string; note: string; text: string; mine: string; mineOn: boolean; myNote: string }
+interface Draft { id: ID; name: string; note: string; text: string; mine: string; mineOn: boolean; myNote: string; dur: string }
 
 const bandChords = (text: string) => parseChordText(text).map(l => l.chords).join("\n");
-const blank = (name: string, text = ""): Draft => ({ id: uid(), name, note: "", text, mine: "", mineOn: false, myNote: "" });
+const blank = (name: string, text = ""): Draft => ({ id: uid(), name, note: "", text, mine: "", mineOn: false, myNote: "", dur: "" });
 
 function toDraft(song: Song, me: ID): Draft[] {
   const notes = sx(song).sectionNotes ?? {};
+  const durs = sx(song).sectionSecs ?? {};
   return song.sections.map(s => {
     const mine = song.memberChords[me]?.[s.id];
-    return { id: s.id, name: s.name, note: s.note ?? "", text: linesToText(s.lines), mine: mine ?? s.lines.map(l => l.chords).join("\n"), mineOn: mine != null, myNote: notes[s.id]?.[me] ?? "" };
+    return { id: s.id, name: s.name, note: s.note ?? "", text: linesToText(s.lines), mine: mine ?? s.lines.map(l => l.chords).join("\n"), mineOn: mine != null, myNote: notes[s.id]?.[me] ?? "", dur: durs[s.id] ? String(durs[s.id]) : "" };
   });
 }
 
@@ -95,7 +96,7 @@ export function SongEditor({ open, onClose, song }: { open: boolean; onClose: ()
     const tail = d.text.slice(lineStart).replace(/^\n+/, "");
     if (!head.trim() || !tail.trim()) { toast("Pon el cursor en la línea donde empieza la nueva sección", "error"); return s; }
     const n = [...s];
-    n.splice(i, 1, { ...d, text: head }, blank(`${d.name} (2)`, tail));
+    n.splice(i, 1, { ...d, text: head, dur: "" }, blank(`${d.name} (2)`, tail));
     return n;
   });
 
@@ -104,7 +105,7 @@ export function SongEditor({ open, onClose, song }: { open: boolean; onClose: ()
     if (i === 0) return s;
     const a = s[i - 1], b = s[i];
     const n = [...s];
-    n.splice(i - 1, 2, { ...a, text: [a.text, b.text].filter(t => t.trim()).join("\n"), note: [a.note, b.note].filter(Boolean).join(" · "), myNote: [a.myNote, b.myNote].filter(Boolean).join(" · ") });
+    n.splice(i - 1, 2, { ...a, dur: "", text: [a.text, b.text].filter(t => t.trim()).join("\n"), note: [a.note, b.note].filter(Boolean).join(" · "), myNote: [a.myNote, b.myNote].filter(Boolean).join(" · ") });
     return n;
   });
 
@@ -114,7 +115,7 @@ export function SongEditor({ open, onClose, song }: { open: boolean; onClose: ()
     const blocks = d.text.split(/\n\s*\n/).map(b => b.replace(/^\n+|\s+$/g, "")).filter(b => b.trim());
     if (blocks.length < 2) { toast("No hay líneas en blanco para dividir", "error"); return s; }
     const n = [...s];
-    n.splice(i, 1, { ...d, text: blocks[0] }, ...blocks.slice(1).map((b, k) => blank(`${d.name} (${k + 2})`, b)));
+    n.splice(i, 1, { ...d, text: blocks[0], dur: "" }, ...blocks.slice(1).map((b, k) => blank(`${d.name} (${k + 2})`, b)));
     return n;
   });
 
@@ -151,10 +152,14 @@ export function SongEditor({ open, onClose, song }: { open: boolean; onClose: ()
       if (s.myNote.trim()) row[me.id] = s.myNote.trim(); else delete row[me.id];
       if (Object.keys(row).length) sectionNotes[s.id] = row;
     }
+    /* Duración de cada sección en el directo: solo las puestas (el resto se estima). */
+    const sectionSecs: Record<ID, number> = {};
+    for (const s of secs) { const v = Math.round(Number(s.dur)); if (v > 0 && v <= 900) sectionSecs[s.id] = v; }
     const n = Number(bpm);
     await save.run({
       title: title.trim(), artist: artist.trim(), key: key.trim(), own, bpm: n > 0 ? Math.round(n) : undefined,
       duration: duration.trim() || undefined, notes: notes.trim() || undefined, sections, memberChords, sectionNotes,
+      sectionSecs: Object.keys(sectionSecs).length ? sectionSecs : undefined,
       audios: audios.filter(a => a.url), links: links.filter(l => l.url.trim()).map(l => ({ ...l, url: l.url.trim(), label: l.label.trim() })),
       demoUrl: undefined, video: undefined, // ya están en audios o links
     });
@@ -163,6 +168,11 @@ export function SongEditor({ open, onClose, song }: { open: boolean; onClose: ()
   };
 
   const songChords = chordsIn(secs.flatMap(s => parseChordText(s.text)));
+  /* Lo que duraría cada sección en el directo si no se pone a mano (para el hueco vacío). */
+  const estimates = sectionTimes(
+    { ...song, bpm: Number(bpm) > 0 ? Math.round(Number(bpm)) : undefined, duration: duration.trim() || undefined, sections: secs.map(s => ({ id: s.id, name: s.name, lines: parseChordText(s.text) })) },
+    Object.fromEntries(secs.flatMap(s => (Number(s.dur) > 0 ? [[s.id, Number(s.dur)] as [string, number]] : []))),
+  );
   const guessed = guessKey(secs.map(s => ({ id: s.id, name: s.name, lines: parseChordText(s.text) })));
   /* Al pasar a «poner acordes», los [Am] escritos dentro de la letra suben a su línea. */
   const switchModo = (m: typeof modo) => {
@@ -214,6 +224,12 @@ export function SongEditor({ open, onClose, song }: { open: boolean; onClose: ()
                   <div className="flex gap-1 items-center">
                     <label className="sr-only" htmlFor={`sn-${s.id}`}>Nombre de la sección</label>
                     <Input id={`sn-${s.id}`} value={s.name} onChange={e => edit(i, { name: e.target.value })} className="flex-1 min-w-0 font-mono text-sm uppercase tracking-wider !bg-tubo" />
+                    <label className="sr-only" htmlFor={`sd-${s.id}`}>Segundos que dura {s.name} en directo</label>
+                    <span className="relative shrink-0" title="segundos que dura en el directo («tiempo» y prompter). Vacío = estimado. También se graba tocando en directo.">
+                      <Input id={`sd-${s.id}`} type="number" inputMode="numeric" min={1} max={900} value={s.dur} onChange={e => edit(i, { dur: e.target.value })}
+                        placeholder={`~${estimates[i]?.secs ?? ""}`} className="!w-[76px] !pr-6 font-mono text-sm !bg-tubo" />
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 font-mono text-xs text-crema/50 pointer-events-none">s</span>
+                    </span>
                     <IconButton label="Subir sección" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="arriba" size={16} /></IconButton>
                     <IconButton label="Bajar sección" disabled={i === secs.length - 1} onClick={() => move(i, 1)}><Icon name="abajo" size={16} /></IconButton>
                     <IconButton label={`Duplicar ${s.name}`} onClick={() => duplicate(i)}><Icon name="copiar" size={16} /></IconButton>

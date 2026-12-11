@@ -67,6 +67,7 @@ function SongView({ song }: { song: Song }) {
 
   const viewer = members.find(m => m.id === viewAs) ?? me;
   const clean = mode === "limpio";
+  const pager = useSongPager(song.id);
   const sections = shownSections(song, mode, viewer.id, semis, latin);
   const inSetlists = setlists.filter(s => s.songIds.includes(song.id));
   const firstSl = inSetlists[0];
@@ -115,6 +116,8 @@ function SongView({ song }: { song: Song }) {
     else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") { e.preventDefault(); setSemis(semis + 1); }
     else if (e.key === "-" || e.code === "NumpadSubtract") { e.preventDefault(); setSemis(semis - 1); }
     else if (e.key === "0") { e.preventDefault(); setSemis(0); }
+    else if (e.key === "ArrowLeft" && pager.prev) { e.preventDefault(); pager.open(pager.prev.id); }
+    else if (e.key === "ArrowRight" && pager.next) { e.preventDefault(); pager.open(pager.next.id); }
   };
   useEffect(() => {
     const h = (e: KeyboardEvent) => keys.current(e);
@@ -157,6 +160,7 @@ function SongView({ song }: { song: Song }) {
             <h1 className="text-[30px] md:text-[44px] font-extrabold tracking-[-.035em] leading-none">{song.title}</h1>
           </div>
           <div className="flex flex-wrap gap-2 font-mono text-[13px]">
+            <PagerMini pager={pager} />
             <span className="inline-flex items-center gap-1 h-11 pl-3.5 rounded-full bg-tubo print:bg-transparent print:pl-0">
               <button type="button" onClick={() => setSemis(0)} disabled={!semis} title="Volver al tono original" className="disabled:opacity-100 disabled:cursor-default">
                 tono {displayKey(song.key, semis, latin)}{semis ? <span className="text-senal-suave"> {semis > 0 ? "+" : ""}{semis}</span> : null}
@@ -239,6 +243,8 @@ function SongView({ song }: { song: Song }) {
 
         {myNote && !clean && <p className="hidden print:block text-sm border-t border-black/20 pt-3"><b>nota de {viewer.name}:</b> {myNote}</p>}
 
+        <PagerCards pager={pager} />
+
         {/* escritorio: control flotante, se queda pegado abajo a la derecha de la canción */}
         <SongControl {...control} floating className="hidden lg:flex flex-wrap justify-end sticky bottom-4 mt-auto self-end max-w-full z-20 print:hidden" />
       </main>
@@ -274,6 +280,64 @@ function SongView({ song }: { song: Song }) {
 
       <SongEditor open={editing} onClose={() => setEditing(false)} song={song} />
     </>
+  );
+}
+
+// ---------- anterior / siguiente ----------
+/* Pasar de canción sin volver a la lista. Si se llegó desde un setlist
+   (?sl=…) se sigue su orden; si no, el de la biblioteca (por título). */
+interface Pager { prev?: Song; next?: Song; pos: number; total: number; where: string; open: (id: string) => void }
+
+function useSongPager(songId: string): Pager {
+  const nav = useNavigate();
+  const [params] = useSearchParams();
+  const { data: songs } = useCollection("songs");
+  const { data: setlists } = useCollection("setlists");
+  const slId = params.get("sl");
+  const sl = slId ? setlists.find(s => s.id === slId) : undefined;
+  const inSl = !!sl && sl.songIds.includes(songId);
+  const ids = inSl
+    ? sl!.songIds.filter(id => songs.some(s => s.id === id))
+    : [...songs].sort((a, b) => a.title.localeCompare(b.title, "es")).map(s => s.id);
+  const i = ids.indexOf(songId);
+  const find = (id?: string) => (id ? songs.find(s => s.id === id) : undefined);
+  return {
+    prev: i > 0 ? find(ids[i - 1]) : undefined,
+    next: i >= 0 && i < ids.length - 1 ? find(ids[i + 1]) : undefined,
+    pos: i + 1, total: ids.length,
+    where: inSl ? sl!.name : "biblioteca",
+    open: id => nav(`/ensayos/${id}${inSl ? `?sl=${sl!.id}` : ""}`),
+  };
+}
+
+function PagerMini({ pager }: { pager: Pager }) {
+  if (pager.total < 2 || !pager.pos) return null;
+  const btn = "size-11 rounded-full grid place-items-center text-xl hover:bg-noche disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <span className="inline-flex items-center h-11 rounded-full bg-tubo print:hidden" title={pager.where}>
+      <button type="button" className={btn} disabled={!pager.prev} onClick={() => pager.prev && pager.open(pager.prev.id)}
+        aria-label={pager.prev ? `Anterior: ${pager.prev.title}` : "Canción anterior"} title={pager.prev ? `${pager.prev.title} (←)` : undefined}>‹</button>
+      <span className="px-1 text-crema/70 tabular-nums">{pager.pos}/{pager.total}</span>
+      <button type="button" className={btn} disabled={!pager.next} onClick={() => pager.next && pager.open(pager.next.id)}
+        aria-label={pager.next ? `Siguiente: ${pager.next.title}` : "Canción siguiente"} title={pager.next ? `${pager.next.title} (→)` : undefined}>›</button>
+    </span>
+  );
+}
+
+function PagerCards({ pager }: { pager: Pager }) {
+  if (pager.total < 2 || !pager.pos) return null;
+  const card = (s: Song | undefined, dir: -1 | 1) => s ? (
+    <button type="button" onClick={() => pager.open(s.id)}
+      className={cx("min-w-0 flex-1 rounded-[18px] bg-tubo hover:bg-crema/10 px-4 py-3.5 flex flex-col gap-1 transition", dir > 0 ? "items-end text-right" : "items-start text-left")}>
+      <span className="font-mono text-[11px] tracking-[.14em] uppercase text-senal">{dir < 0 ? "‹ anterior" : "siguiente ›"}</span>
+      <span className="text-[17px] font-semibold truncate max-w-full">{s.title}</span>
+    </button>
+  ) : <span className="flex-1" />;
+  return (
+    <nav aria-label="Pasar de canción" className="print:hidden flex flex-col gap-2 pt-4 border-t border-crema/8">
+      <span className="font-mono text-xs text-crema/60 text-center">{pager.where} · {pager.pos} de {pager.total}</span>
+      <div className="flex gap-2">{card(pager.prev, -1)}{card(pager.next, 1)}</div>
+    </nav>
   );
 }
 

@@ -4,7 +4,7 @@
    backend pasan a sus columnas. */
 import { api } from "@/data/api";
 import type { ID, Setlist, Song, SongLine, SongSection } from "@/data/types";
-import { parseChordText } from "./lib";
+import { durationSecs, parseChordText } from "./lib";
 
 export interface SongAudio { id: ID; name: string; url: string }
 export interface SongLink { id: ID; label: string; url: string }
@@ -18,10 +18,34 @@ export type SongX = Song & {
   notes?: string;                                   // notas generales de la canción
   sectionNotes?: Record<ID, Record<ID, string>>;    // sección → miembro → nota
   deleteRequest?: DeleteRequest;
+  sectionSecs?: Record<ID, number>;                 // sección → segundos que dura en directo
 };
 
 export const sx = (s: Song) => s as SongX;
 export const updateSong = (id: ID, patch: Partial<SongX>) => api.update("songs", id, patch as Partial<Song>);
+
+// ---------- tiempos del directo ----------
+export interface SecTime { secs: number; estimated: boolean }
+
+/* Cuánto dura cada sección en el directo («por tiempo» y prompter), en el
+   orden de song.sections. Mandan los guardados (a mano o grabados tocando);
+   el resto se reparte la duración de la canción por líneas o, sin duración,
+   sale del BPM: dos compases de 4/4 por verso, una instrumental ≈ 8 compases. */
+export function sectionTimes(song: Song, saved: Record<ID, number> = sx(song).sectionSecs ?? {}): SecTime[] {
+  const bpm = song.bpm && song.bpm > 20 && song.bpm < 400 ? song.bpm : 100;
+  const weights = song.sections.map(s => {
+    const n = s.lines.filter(l => l.lyric.trim()).length;
+    return n ? Math.max(n, 2) : 4;
+  });
+  const fixed = song.sections.map(s => (saved[s.id] ?? 0) > 0 ? Math.round(saved[s.id]) : 0);
+  const total = song.duration && /^\d{1,2}:\d{2}$/.test(song.duration.trim()) ? durationSecs(song.duration) : 0;
+  const fixedSum = fixed.reduce((a, b) => a + b, 0);
+  const freeW = weights.reduce((a, w, i) => a + (fixed[i] ? 0 : w), 0);
+  const perLine = total && freeW && total - fixedSum > freeW * 1.5 ? (total - fixedSum) / freeW : 480 / bpm;
+  return song.sections.map((_, i) => fixed[i]
+    ? { secs: fixed[i], estimated: false }
+    : { secs: Math.max(3, Math.round(weights[i] * perLine)), estimated: true });
+}
 
 // ---------- links ----------
 export function youTubeId(url: string) {
