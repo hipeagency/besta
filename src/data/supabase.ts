@@ -11,6 +11,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Collection, DB } from "./mock";
 import { uid } from "./mock";
+import { isImage, toWebImage } from "@/lib/webImage";
 import type { Stock } from "./tickets";
 import { coverage, heldOf, onlineGuard } from "@/suite/modules/merch/shared";
 import type {
@@ -316,6 +317,8 @@ export const supabaseApi = {
 
   // ---------- archivos ----------
   async uploadFile(bucket: "musica" | "recibos" | "web", file: File | Blob): Promise<string> {
+    // Lo público se ve en cualquier navegador: nada de TIFF/HEIC en la web.
+    if (bucket === "web" && file instanceof File && isImage(file)) file = await toWebImage(file);
     const name = (file as File).name?.replace(/[^\w.-]+/g, "-") || "archivo";
     const path = `${new Date().getFullYear()}/${uid()}-${name}`;
     fail((await sb().storage.from(bucket).upload(path, file, { contentType: file.type || undefined })).error);

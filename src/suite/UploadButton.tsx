@@ -13,7 +13,8 @@ export function UploadButton({ accept, label, onFile, done = "Subido. Dale a «g
         const file = e.target.files?.[0];
         e.target.value = "";
         if (!file) return;
-        if (file.size > 15 * 1024 * 1024) { toast("Máximo 15 MB", "error"); return; }
+        // Las fotos se convierten y reducen antes de subir: pueden venir más grandes.
+        if (file.size > (file.type.startsWith("image/") ? 60 : 15) * 1024 * 1024) { toast(file.type.startsWith("image/") ? "Máximo 60 MB" : "Máximo 15 MB", "error"); return; }
         setBusy(true);
         try { await onFile(file); toast(done, "ok"); }
         catch (err) { toast((err as Error).message || "No se ha podido subir", "error"); }
