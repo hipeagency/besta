@@ -169,28 +169,31 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end">
+    <div className="fixed inset-0 z-50 flex items-end lg:items-center lg:justify-center lg:p-8">
       <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 bg-black/60 anim-fade" />
+      {/* Móvil: desde abajo y a todo el ancho, la foto arriba. Ordenador: una
+          ventana ancha, la foto a la izquierda y la compra a la derecha. */}
       <aside role="dialog" aria-modal="true" aria-label={`Comprar entradas para ${ev.name}`}
-        className="relative w-full h-[94dvh] overflow-y-auto bg-tubo rounded-t-3xl border-t border-crema/12 anim-sheet flex flex-col">
-        {/* Desde abajo y a todo el ancho; el contenido, centrado y legible. */}
-        <div className="vig relative h-[180px] sm:h-[300px] shrink-0 overflow-hidden">
+        className="relative w-full h-[94dvh] overflow-y-auto bg-tubo rounded-t-3xl border-t border-crema/12 anim-sheet flex flex-col
+          lg:flex-row lg:max-w-[1180px] lg:h-[min(860px,calc(100dvh-4rem))] lg:overflow-hidden lg:rounded-3xl lg:border">
+        <div className="vig relative h-[180px] sm:h-[300px] lg:h-auto lg:w-[44%] shrink-0 overflow-hidden">
           {/* La foto del bolo de fondo, a sangre; al pulsarla, el cartel entero. */}
           <button type="button" onClick={() => setPoster(true)} aria-label="Ver el cartel" className="absolute inset-0 cursor-zoom-in">
             <img src={image} alt={`Cartel de besta en ${ev.city}`} className="size-full object-cover" />
           </button>
           <div className="scan absolute inset-0 pointer-events-none" />
-          <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()}`} />
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute top-3.5 right-3.5 size-11 rounded-full bg-noche text-xl">×</button>
         </div>
+        <ShareButton url={shareUrl} title={`besta en ${ev.city} · ${dateLabel(ev.date).toLowerCase()}`} />
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute z-10 top-3.5 right-3.5 size-11 rounded-full bg-noche text-xl">×</button>
 
         {poster && <PosterLightbox src={image} alt={`Cartel de besta en ${ev.city}`} onClose={() => setPoster(false)} />}
 
+        <div className="lg:flex-1 lg:min-w-0 lg:overflow-y-auto">
         {step === "form" ? (
-          <form onSubmit={pay} className="w-full max-w-[640px] mx-auto px-6 sm:px-7 pt-6 pb-10 flex flex-col gap-5">
+          <form onSubmit={pay} className="w-full max-w-[640px] mx-auto px-6 sm:px-7 lg:px-10 pt-6 lg:pt-16 pb-10 flex flex-col gap-5">
             <div>
               <p className="font-mono text-[13px] tracking-wider text-senal mb-1.5">{dateLabel(ev.date)} · {ev.time}</p>
-              <h2 className="text-[32px] sm:text-[34px] font-bold tracking-[-.02em] leading-none">besta en {ev.city}</h2>
+              <h2 className="text-[32px] sm:text-[34px] lg:text-[44px] font-bold tracking-[-.02em] leading-none">besta en {ev.city}</h2>
               {(ev.acoustic || ev.guest) && <p className="mt-1 text-lg font-semibold text-senal">{[ev.acoustic ? "en acústico" : "", ev.guest ? `+ ${ev.guest}` : ""].filter(Boolean).join(" · ")}</p>}
               <p className="mt-1.5 text-crema/70">{ev.venue}</p>
               {(ev.venue || ev.address) && (
@@ -285,6 +288,7 @@ export function TicketDrawer({ ev, onClose }: { ev: IslandEvent; onClose: () => 
             {slow && !payUrl && <p className="text-sm text-crema/60 anim-fade">Un momento más…</p>}
           </div>
         )}
+        </div>
       </aside>
     </div>
   );
@@ -413,6 +417,6 @@ function ShareButton({ url, title }: { url: string; title: string }) {
     catch { window.prompt("Copia el enlace:", url); }
   }
   return (
-    <button type="button" onClick={share} className="absolute top-3.5 right-[66px] h-11 px-4 rounded-full bg-noche text-sm font-semibold">compartir</button>
+    <button type="button" onClick={share} className="absolute z-10 top-3.5 right-[66px] h-11 px-4 rounded-full bg-noche text-sm font-semibold">compartir</button>
   );
 }
