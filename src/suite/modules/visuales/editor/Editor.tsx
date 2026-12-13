@@ -719,6 +719,7 @@ function ProjectPanel({ p, change, song, generate }: { p: VideoProject; change: 
         <Link to={`/media/letra/${song.id}`} className="text-sm underline text-crema/70">sincronizar la letra con la pista</Link>
       </Group>
       <Sprinkle p={p} change={change} song={song} />
+      <ImportExport p={p} change={change} song={song} />
       <Group title="tempo" hint="Marca los compases de la línea de tiempo y hace latir lo que tenga «late con el pulso».">
         <Slider label="BPM" value={p.bpm} min={60} max={200} step={1} onChange={v => change(x => ({ ...x, bpm: v }), "bpm")} fmt={v => `${v}`} />
         <Slider label="primer pulso" value={p.offsetSec} min={0} max={4} step={0.01} onChange={v => change(x => ({ ...x, offsetSec: v }), "off")} fmt={v => `${v.toFixed(2)} s`} />
@@ -766,6 +767,48 @@ function Sprinkle({ p, change, song }: { p: VideoProject; change: (fn: (v: Video
         change(v => ({ ...v, icons: [...v.icons.filter(i => i.src.kind !== "builtin"), ...icons] }));
         toast(`${icons.length} dibujos colocados.`);
       }}>salpicar</Button>
+    </Group>
+  );
+}
+
+/* Importar y exportar el proyecto entero en JSON: para montar una canción
+   fuera y cargarla, o copiar un montaje de una canción a otra. */
+function ImportExport({ p, change, song }: { p: VideoProject; change: (fn: (v: VideoProject) => VideoProject, key?: string) => void; song: Song }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const doImport = (raw: string) => {
+    let v: VideoProject;
+    try { v = JSON.parse(raw); } catch { toast("Eso no es un proyecto válido (JSON).", "error"); return; }
+    if (!v || typeof v !== "object" || !Array.isArray(v.clips) || !Array.isArray(v.texts)) { toast("Al proyecto le faltan las pistas de fondos o de letra.", "error"); return; }
+    change(() => normalize({ ...p, ...v }));
+    setOpen(false); setText("");
+    toast(`Proyecto cargado: ${v.clips.length} fondos, ${v.texts.length} textos, ${(v.icons ?? []).length} dibujos.`);
+  };
+  const doExport = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 2)], { type: "application/json" }));
+    a.download = `besta-editor-${song.title.toLowerCase().replace(/[^a-z0-9áéíóúñü]+/gi, "-")}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  return (
+    <Group title="proyecto" hint="Para cargar un montaje preparado fuera o copiar el de otra canción. Importar sustituye todo (se puede deshacer).">
+      <div className="flex gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setOpen(o => !o)}>importar proyecto</Button>
+        <Button size="sm" variant="ghost" onClick={doExport}>exportar proyecto</Button>
+      </div>
+      {open && (
+        <div className="flex flex-col gap-2">
+          <textarea value={text} onChange={e => setText(e.target.value)} rows={6} placeholder="pega aquí el proyecto (JSON)" aria-label="proyecto en JSON"
+            className="rounded-xl bg-tubo border-[1.5px] border-crema/20 p-3 font-mono text-xs" />
+          <div className="flex gap-2 items-center">
+            <Button size="sm" variant="primary" disabled={!text.trim()} onClick={() => doImport(text)}>cargar</Button>
+            <label className="text-sm underline cursor-pointer text-crema/70">o elegir archivo
+              <input type="file" accept="application/json,.json" className="sr-only" onChange={async e => { const f = e.target.files?.[0]; if (f) doImport(await f.text()); e.target.value = ""; }} />
+            </label>
+          </div>
+        </div>
+      )}
     </Group>
   );
 }
