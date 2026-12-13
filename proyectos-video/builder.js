@@ -33,10 +33,10 @@ const CFG = {
     key: [{ re: /no fue por no amar/i, mark: "flash" }],
   },
   "maxim-esteban-qbm": {
-    light: true, verse: [color("#FFFFFF")], chorus: [color("#FFFFFF")], verseMove: "fijo", chorusMove: "fijo",
+    light: true, verse: [color("#FFFFFF")], chorus: [color("#FFFFFF")], verseMove: "fijo", chorusMove: "fijo", verseDim: 0,
     phrases: true, textBox: { x0: .2, x1: .8, y0: .1, y1: .3 }, pool: ["avion-papel", "estrella-1"], poolEvery: 3,
     persistent: [{ id: "qbm-madrid", x: .5, y: .66, size: .62, anim: "aparece", chorusAnim: "late" }],
-    overlay: { scan: false, grain: true, vignette: false },
+    overlay: { scan: false, grain: false, vignette: false },
   },
   "besta-apaga-el-llum": {
     calm: true, verse: [vid("ventanas", "ventanas de noche")], chorus: [vid("ventanas", "ventanas de noche")], verseMove: "deriva", chorusMove: "acercar", verseDim: .15,
