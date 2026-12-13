@@ -25,6 +25,8 @@ const Visuales = lazy(() => import("./modules/Visuales"));
 const LyricSync = lazy(() => import("./modules/visuales/lyric/LyricSync"));
 const LyricDesigner = lazy(() => import("./modules/visuales/lyric/Designer"));
 const EstudioMuro = lazy(() => import("./modules/visuales/muro/Estudio"));
+const VideoEditor = lazy(() => import("./modules/visuales/editor/Editor"));
+const VideoEditorList = lazy(() => import("./modules/visuales/editor/Editor").then(m => ({ default: m.EditorList })));
 const Estudio = lazy(() => import("./modules/estudio/Estudio"));
 const EstudioEditor = lazy(() => import("./modules/estudio/EditorPage"));
 const Fotos = lazy(() => import("./modules/visuales/fotos/Fotos"));
@@ -63,6 +65,7 @@ function Routed() {
       <Route path="media/letra/:songId" element={g("visuales", <LyricSync />)} />
       <Route path="media/video/:songId" element={g("visuales", <LyricDesigner />)} />
       <Route path="media/muro" element={g("visuales", <EstudioMuro />)} />
+      <Route path="media/editor/:songId" element={g("visuales", <VideoEditor />)} />
       <Route path="media/estudio" element={<Navigate to="/media/muro" replace />} />
       <Route path="estudio/:id" element={g("estudio", <EstudioEditor />)} />
       <Route path="media/fotos" element={g("visuales", <Fotos />)} />
@@ -78,6 +81,7 @@ function Routed() {
         <Route path="estudio" element={g("estudio", <Estudio />)} />
         <Route path="rider" element={g("rider", <Rider />)} />
         <Route path="media" element={g("visuales", <Visuales />)} />
+        <Route path="media/editor" element={g("visuales", <VideoEditorList />)} />
         <Route path="presupuestos" element={g("presupuestos", <Presupuestos />)} />
         <Route path="presupuestos/:id" element={g("presupuestos", <Presupuestos />)} />
         <Route path="merch" element={g("merch", <Merch />)} />

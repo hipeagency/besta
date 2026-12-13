@@ -178,6 +178,9 @@ importers:
       '@fontsource/jost':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource/shadows-into-light':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@supabase/supabase-js':
         specifier: ^2.118.0
         version: 2.118.0
@@ -666,6 +669,9 @@ packages:
 
   '@fontsource/jost@5.3.0':
     resolution: {integrity: sha512-lORv5y49hSoLVxjGb0qNuBzXvnaNYI3B94200uGPGJFei8fao6d6LLz2ziWbOZubGfZnibzuT6GVNX8fBw8WQQ==}
+
+  '@fontsource/shadows-into-light@5.3.1':
+    resolution: {integrity: sha512-lcbXRDGBXSeMFjH5BBKAFrol2Ef3BtoFHHQO+jlAqzmn70KV6XfqY7jiaSsgsPyfrQHSw7jwjF9x60C2OJguHA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3006,6 +3012,8 @@ snapshots:
   '@fontsource/dm-mono@5.3.0': {}
 
   '@fontsource/jost@5.3.0': {}
+
+  '@fontsource/shadows-into-light@5.3.1': {}
 
   '@img/colour@1.1.0':
     optional: true

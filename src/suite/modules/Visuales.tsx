@@ -10,7 +10,10 @@ import { useMedia } from "./composicion/audio";
 import { cx } from "@/lib/format";
 
 const TOOLS: { to: string; icon: IconName; kicker: string; title: string; desc: string; img: string; badge?: string; desk?: boolean }[] = [
-  { to: "/media/carteles", icon: "bloques", kicker: "CARTELES", title: "carteles", badge: "nuevo",
+  { to: "/media/editor", icon: "visuales", kicker: "DIRECTO", title: "editor de vídeo", badge: "nuevo", desk: true,
+    desc: "Un proyecto por canción para las pantallas: fondos, letra dinámica, vuestros dibujos y momentos sobre la pista. Se guarda solo y se exporta a vídeo.",
+    img: "/img/escenario-atardecer.jpg" },
+  { to: "/media/carteles", icon: "bloques", kicker: "CARTELES", title: "carteles",
     desc: "Bolo, gira, sold out o anuncio con la estética de la banda. Los datos del bolo se rellenan solos; PNG para cada red o para imprimir.",
     img: "/img/directo/03.jpg" },
   { to: "/media/fotos", icon: "camara", kicker: "FOTOS", title: "revelado de fotos",

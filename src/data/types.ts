@@ -197,6 +197,52 @@ export interface Song {
   demoUrl?: string;
   lyricSync?: LyricSync;   // letra con tiempos, para videolyrics
   lyricVideo?: LyricVideo; // cómo se ve el videolyric
+  videoProject?: VideoProject; // proyecto del editor de vídeo (media → editor)
+}
+
+/* Editor de vídeo: un proyecto por canción, con pistas como un editor de
+   montaje. Todo en segundos desde el inicio de la pista de audio y todo
+   determinista: el mismo proyecto da siempre el mismo vídeo. Los archivos
+   pesados (fotos, vídeos, la pista) no van aquí: se citan por id y viven
+   en la biblioteca de media de cada ordenador. */
+export type VPMove = "fijo" | "acercar" | "alejar" | "deriva" | "latido";
+export type VPSource =
+  | { kind: "gen"; id: string; tint: "senal" | "crema" }               // fondo generado (los del videolyrics)
+  | { kind: "media"; id: string; name: string; fit: "cover" | "contain" } // foto, vídeo o GIF de la biblioteca
+  | { kind: "color"; color: string };
+export interface VPClip { id: ID; start: number; end: number; src: VPSource; move: VPMove; dim: number }   // dim: 0..1 oscurecer
+export type VPFont = "mano" | "gruesa" | "fina" | "maquina";
+export type VPIn = "golpe" | "caida" | "desliza" | "desenfoque" | "maquina" | "corte";
+export type VPOut = "fundido" | "corte" | "sube" | "rompe";
+export interface VPText {
+  id: ID; start: number; end: number; text: string;
+  font: VPFont; size: number;        // alto de letra, fracción del alto del vídeo (0.05..0.6)
+  x: number; y: number; rot: number; // centro (0..1) y giro en grados
+  color: "crema" | "senal" | "noche";
+  band: "no" | "senal" | "crema";    // franja detrás
+  in: VPIn; out: VPOut; pulse: boolean;   // pulse: late con cada pulso
+}
+export type VPIconAnim = "aparece" | "late" | "rompe" | "gira";
+export interface VPIcon {
+  id: ID; start: number; end: number;
+  src: { kind: "builtin"; id: string } | { kind: "media"; id: string; name: string };
+  x: number; y: number; size: number; rot: number;   // size: alto, fracción del alto del vídeo
+  anim: VPIconAnim;
+}
+export type VPMarkKind = "negro" | "flash" | "temblor";
+export interface VPMark { id: ID; t: number; dur: number; kind: VPMarkKind }
+export interface VideoProject {
+  durationSec: number;
+  bpm: number;
+  offsetSec: number;                 // dónde cae el primer pulso
+  width: number; height: number; fps: number;
+  clips: VPClip[];                   // fondos
+  texts: VPText[];                   // letra
+  icons: VPIcon[];                   // dibujos e iconos
+  marks: VPMark[];                   // momentos
+  overlay: { scan: boolean; grain: boolean; vignette: boolean };
+  seed: number;
+  updatedAt: ISODateTime;
 }
 
 /* Letra sincronizada con la pista de directo. Tiempos en segundos desde
