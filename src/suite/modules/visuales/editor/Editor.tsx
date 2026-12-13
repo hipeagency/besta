@@ -20,7 +20,9 @@ import { MediaPool } from "../lyric/engine/media";
 import { GENERATED } from "../lyric/engine/backgrounds";
 import { BUILTIN_ICONS, beatLen, generateIcons, generateTexts, newClip, newIcon, newMark, newProject, newText, normalize, snap, sourceLines, uid } from "./model";
 import { FONTS, renderProject, type Ctx } from "./engine";
-import { image, whenImagesLoad } from "./assets";
+import { image, preload, whenImagesLoad } from "./assets";
+import { LOOPS, LOOP_FAMILIES, SERIES_VIDEOS, drawLoop, loopImages, type LoopFamily } from "./loops";
+import { PAL } from "../lyric/engine/text";
 import { exportProject, pickType } from "./export";
 import { MAX_MB, addShared, cloudUrl, fetchAudio, fetchMissing } from "./cloud";
 
@@ -312,6 +314,8 @@ function Editor({ song }: { song: Song }) {
     cancelRef.current = { cancel: false };
     setExporting({ p: 0, msg: "preparando" });
     try {
+      // que estén cargadas las fotos y dibujos que usan los loops
+      await preload(p.clips.flatMap(c => (c.src.kind === "gen" ? loopImages(c.src.id, c.src.opt) : [])));
       const out = await exportProject({ project: p, ctx, audioSrc: track.src, signal: cancelRef.current, onProgress: (x, msg) => setExporting({ p: x, msg }) });
       if (out) {
         const a = document.createElement("a");
@@ -366,7 +370,7 @@ function Editor({ song }: { song: Song }) {
           {sels.length > 1 && <MultiPanel sels={sels} onRemove={remove} onDuplicate={duplicate} onClear={() => setSels([])} />}
           {!sels.length && <ProjectPanel p={p} change={change} song={song} generate={generate} />}
           {selected && sel?.kind === "text" && <TextPanel it={selected as VPText} set={(fn, k) => patch<VPText>("text", sel.id, fn, k)} />}
-          {selected && sel?.kind === "clip" && <ClipPanel it={selected as VPClip} set={(fn, k) => patch<VPClip>("clip", sel.id, fn, k)} />}
+          {selected && sel?.kind === "clip" && <ClipPanel p={p} it={selected as VPClip} set={(fn, k) => patch<VPClip>("clip", sel.id, fn, k)} />}
           {selected && sel?.kind === "icon" && <IconPanel it={selected as VPIcon} set={(fn, k) => patch<VPIcon>("icon", sel.id, fn, k)} />}
           {selected && sel?.kind === "mark" && <MarkPanel it={selected as VPMark} set={(fn, k) => patch<VPMark>("mark", sel.id, fn, k)} />}
           {selected && (
@@ -718,7 +722,61 @@ function Thumb({ item }: { item: MediaItem }) {
   return item.type.startsWith("video/") ? <video src={url} muted preload="metadata" className="block w-full aspect-video object-cover" /> : <img src={url} alt="" className="block w-full aspect-video object-cover" />;
 }
 
-function ClipPanel({ it, set }: { it: VPClip; set: SetFn<VPClip> }) {
+/* Miniatura viva de un loop: quieta, y se mueve al pasar el ratón por encima. */
+function LoopThumb({ id, p, tint, opt }: { id: string; p: VideoProject; tint: "senal" | "crema"; opt?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [hover, setHover] = useState(false);
+  useEffect(() => {
+    const cv = ref.current; if (!cv) return;
+    const g = cv.getContext("2d")!;
+    const t0 = performance.now();
+    let raf = 0, tries = 0;
+    const draw = (t: number) => drawLoop(g, cv.width, cv.height, t, id, { p, tint: tint === "crema" ? PAL.crema : PAL.senal, opt, image, clip: { id: "", start: 0, end: 4, src: { kind: "color", color: "" }, move: "fijo", dim: 0 } });
+    if (hover) { const loop = () => { draw(1.2 + (performance.now() - t0) / 1000); raf = requestAnimationFrame(loop); }; loop(); }
+    else { const still = () => { draw(1.9); if (++tries < 8) raf = window.setTimeout(still, 400) as unknown as number; }; still(); }
+    return () => { cancelAnimationFrame(raf); clearTimeout(raf); };
+  }, [id, p.bpm, tint, opt, hover]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <canvas ref={ref} width={192} height={108} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} className="block w-full aspect-video" />;
+}
+
+function LoopPicker({ it, set, p }: { it: VPClip; set: SetFn<VPClip>; p: VideoProject }) {
+  const cur = it.src.kind === "gen" && it.src.id in LOOPS ? it.src.id : null;
+  const [fam, setFam] = useState<LoopFamily>(cur ? LOOPS[cur].family : "tele");
+  const tint = it.src.kind === "gen" ? it.src.tint : "senal";
+  const opt = it.src.kind === "gen" ? it.src.opt : undefined;
+  const loop = cur ? LOOPS[cur] : null;
+  return (
+    <Group title="loops de besta" hint={loop ? loop.hint : "Van al tempo de la canción (BPM del proyecto), haya pista o no. Pasa el ratón por encima para verlos moverse."}>
+      <Chips value={fam} options={LOOP_FAMILIES} onChange={setFam} />
+      <div className="grid grid-cols-2 gap-1.5">
+        {Object.entries(LOOPS).filter(([, l]) => l.family === fam).map(([id, l]) => (
+          <button key={id} type="button" onClick={() => set(x => ({ ...x, src: { kind: "gen", id, tint, ...(id === cur ? { opt } : {}) } }))}
+            className={cx("rounded-lg overflow-hidden bg-tubo text-left", cur === id && "ring-2 ring-senal")}>
+            <LoopThumb id={id} p={p} tint={tint} opt={id === cur ? opt : undefined} />
+            <span className="block px-1.5 py-1 text-[11px] truncate">{l.name}</span>
+          </button>
+        ))}
+      </div>
+      {loop?.opt === "dibujo" && (
+        <div className="grid grid-cols-6 gap-1">
+          {BUILTIN_ICONS.map(b => (
+            <button key={b.id} type="button" title={b.name} onClick={() => set(x => (x.src.kind === "gen" ? { ...x, src: { ...x.src, opt: b.id } } : x))}
+              className={cx("aspect-square rounded-md bg-crema/90 p-1 grid place-items-center", (opt || "corazon-roto") === b.id && "ring-2 ring-senal")}>
+              <img src={b.url} alt={b.name} className="max-w-full max-h-full object-contain" />
+            </button>
+          ))}
+        </div>
+      )}
+      {loop?.opt === "texto" && (
+        <input value={opt ?? ""} placeholder="BESTA" maxLength={40} onChange={e => set(x => (x.src.kind === "gen" ? { ...x, src: { ...x.src, opt: e.target.value } } : x), `${it.id}-opt`)}
+          className="h-10 rounded-lg bg-tubo px-3 text-sm outline-none focus:ring-2 ring-senal" />
+      )}
+      {cur && <Chips value={tint} options={[{ id: "senal", label: "naranja" }, { id: "crema", label: "crema" }]} onChange={t => set(x => (x.src.kind === "gen" ? { ...x, src: { ...x.src, tint: t } } : x))} />}
+    </Group>
+  );
+}
+
+function ClipPanel({ it, set, p }: { it: VPClip; set: SetFn<VPClip>; p: VideoProject }) {
   const { items, refresh } = useLibrary();
   const tint = it.src.kind === "gen" ? it.src.tint : "senal";
   return (
@@ -728,14 +786,29 @@ function ClipPanel({ it, set }: { it: VPClip; set: SetFn<VPClip> }) {
         <Chips value={it.move} options={[{ id: "fijo", label: "fijo" }, { id: "acercar", label: "acercar" }, { id: "alejar", label: "alejar" }, { id: "deriva", label: "deriva" }, { id: "latido", label: "late al pulso" }]} onChange={move => set(x => ({ ...x, move }))} />
         <Slider label="oscurecer" value={it.dim} min={0} max={0.9} onChange={v => set(x => ({ ...x, dim: v }), `${it.id}-dim`)} fmt={v => `${Math.round(v * 100)}%`} />
       </Group>
-      <Group title="fondos generados" hint="♪ = reaccionan a la pista.">
+      <LoopPicker it={it} set={set} p={p} />
+      <Group title="vídeos de serie" hint="Bucles de 8 segundos hechos para besta.">
+        <div className="grid grid-cols-2 gap-1.5">
+          {SERIES_VIDEOS.map(v => {
+            const id = `editor-${v.name}`;
+            return (
+              <button key={v.name} type="button" onClick={() => set(x => ({ ...x, src: { kind: "media", id, name: v.label, fit: "cover", url: `/video/editor/${v.name}.mp4` } }))}
+                className={cx("rounded-lg overflow-hidden bg-tubo text-left", it.src.kind === "media" && it.src.id === id && "ring-2 ring-senal")}>
+                <video src={`/video/editor/${v.name}.mp4`} muted loop playsInline preload="metadata" onPointerEnter={e => void e.currentTarget.play().catch(() => {})} onPointerLeave={e => e.currentTarget.pause()} className="block w-full aspect-video object-cover" />
+                <span className="block px-1.5 py-1 text-[11px] truncate">{v.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Group>
+      <Group title="fondos sencillos" hint="♪ = reaccionan a la pista.">
         <div className="grid grid-cols-3 gap-1.5">
-          {GENERATED.map(g => (
+          {GENERATED.filter(g => !(g.id in LOOPS)).map(g => (
             <button key={g.id} type="button" onClick={() => set(x => ({ ...x, src: { kind: "gen", id: g.id, tint } }))}
               className={cx("h-9 rounded-lg text-xs px-2", it.src.kind === "gen" && it.src.id === g.id ? "bg-crema text-noche font-semibold" : "bg-tubo hover:bg-tubo-alto")}>{g.name}{g.reacts ? " ♪" : ""}</button>
           ))}
         </div>
-        {it.src.kind === "gen" && <Chips value={tint} options={[{ id: "senal", label: "naranja" }, { id: "crema", label: "crema" }]} onChange={t => set(x => (x.src.kind === "gen" ? { ...x, src: { ...x.src, tint: t } } : x))} />}
+        {it.src.kind === "gen" && !(it.src.id in LOOPS) && <Chips value={tint} options={[{ id: "senal", label: "naranja" }, { id: "crema", label: "crema" }]} onChange={t => set(x => (x.src.kind === "gen" ? { ...x, src: { ...x.src, tint: t } } : x))} />}
       </Group>
       <Group title="muro CRT" hint="Lo que exportas en vídeo desde el muro aparece solo en «fotos, vídeos y GIF», aquí abajo, listo para usar de fondo.">
         <Link to="/media/muro" className="text-sm underline text-crema/70">abrir el muro CRT</Link>

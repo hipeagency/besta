@@ -207,7 +207,7 @@ export interface Song {
    en la biblioteca de media de cada ordenador. */
 export type VPMove = "fijo" | "acercar" | "alejar" | "deriva" | "latido";
 export type VPSource =
-  | { kind: "gen"; id: string; tint: "senal" | "crema" }               // fondo generado (los del videolyrics)
+  | { kind: "gen"; id: string; tint: "senal" | "crema"; opt?: string }   // fondo generado (los del videolyrics o los loops de besta); opt: qué dibujo o qué texto
   | { kind: "media"; id: string; name: string; fit: "cover" | "contain"; url?: string } // foto, vídeo o GIF de la biblioteca (url: copia en la nube de la banda)
   | { kind: "color"; color: string };
 export interface VPClip { id: ID; start: number; end: number; src: VPSource; move: VPMove; dim: number }   // dim: 0..1 oscurecer

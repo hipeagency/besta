@@ -8,6 +8,7 @@ import { drawBg, drawOverlay, type MediaSource } from "../lyric/engine/backgroun
 import { PAL } from "../lyric/engine/text";
 import { hash } from "../lyric/engine/style";
 import { beatLen, builtinUrl, pulse } from "./model";
+import { drawLoop, isLoop } from "./loops";
 
 export interface Ctx {
   media: MediaSource;                                  // biblioteca de este ordenador
@@ -38,8 +39,9 @@ function layer(name: string, W: number, H: number) {
 }
 
 /* ---------- fondos ---------- */
-function drawSource(g: CanvasRenderingContext2D, W: number, H: number, t: number, src: VPSource, p: VideoProject, c: Ctx) {
+function drawSource(g: CanvasRenderingContext2D, W: number, H: number, t: number, src: VPSource, p: VideoProject, c: Ctx, clip?: VPClip) {
   if (src.kind === "color") { g.fillStyle = src.color; g.fillRect(0, 0, W, H); return; }
+  if (src.kind === "gen" && isLoop(src.id)) { drawLoop(g, W, H, t, src.id, { p, clip, tint: src.tint === "crema" ? PAL.crema : PAL.senal, opt: src.opt, image: c.image }); return; }
   if (src.kind === "gen") { drawBg(g, W, H, t, src, { seed: p.seed, feat: c.feat, media: c.media }); return; }
   g.fillStyle = PAL.noche; g.fillRect(0, 0, W, H);
   const f = c.media.frame(src.id, t);
@@ -51,7 +53,7 @@ function drawSource(g: CanvasRenderingContext2D, W: number, H: number, t: number
 function drawClip(g: CanvasRenderingContext2D, W: number, H: number, t: number, clip: VPClip, p: VideoProject, c: Ctx) {
   const L = layer("clip", W, H), lg = L.getContext("2d")!;
   lg.save(); lg.clearRect(0, 0, W, H);
-  drawSource(lg, W, H, t, clip.src, p, c);
+  drawSource(lg, W, H, t, clip.src, p, c, clip);
   lg.restore();
   const k = clamp((t - clip.start) / Math.max(0.01, clip.end - clip.start));
   let s = 1, dx = 0, dy = 0;

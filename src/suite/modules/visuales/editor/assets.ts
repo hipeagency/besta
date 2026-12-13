@@ -14,3 +14,14 @@ export function image(url: string): HTMLImageElement | null {
   return im.complete && im.naturalWidth ? im : null;
 }
 export const whenImagesLoad = (fn: (() => void) | null) => { onLoad = fn; };
+
+/* Esperar a que estén cargadas (para exportar sin huecos). */
+export async function preload(urls: string[]) {
+  await Promise.all([...new Set(urls)].map(u => new Promise<void>(ok => {
+    image(u);
+    const im = cache.get(u)!;
+    if (im.complete) { ok(); return; }
+    im.addEventListener("load", () => ok(), { once: true });
+    im.addEventListener("error", () => ok(), { once: true });
+  })));
+}

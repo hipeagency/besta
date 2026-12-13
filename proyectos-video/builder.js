@@ -9,7 +9,7 @@ const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 42
 const pick = xs => xs[Math.floor(rnd() * xs.length)];
 let n = 0; const id = () => `${slug.slice(0, 6)}-${++n}`;
 const clock = s => { const m = /^(\d+):(\d{1,2})$/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : 0; };
-const gen = (g, tint = "senal") => ({ kind: "gen", id: g, tint });
+const gen = (g, tint = "senal", opt) => ({ kind: "gen", id: g, tint, ...(opt ? { opt } : {}) });
 const vid = (name, label) => ({ kind: "media", id: `editor-${name}`, name: label, fit: "cover", url: `/video/editor/${name}.mp4` });
 const color = c => ({ kind: "color", color: c });
 
@@ -46,7 +46,7 @@ const CFG = {
   },
   "besta-mi-error-favorito": {
     chorusRe: /error favorito/i,
-    verse: [gen("ruido", "crema"), gen("barras")], chorus: [gen("pulso"), gen("ruido")], fonts: ["gruesa", "gruesa", "mano"],
+    verse: [gen("carta"), gen("zapping")], chorus: [gen("formas"), gen("directo")], verseDim: .25, fonts: ["gruesa", "gruesa", "mano"],
     pool: [],
     key: [{ re: /error favorito/i, mark: "temblor", flash: true, text: { text: "ERROR", size: .5, band: "senal", in: "caida", out: "rompe" } }],
   },
@@ -63,7 +63,7 @@ const CFG = {
     pool: [],
   },
   "song": {   // Que le den por culo
-    verse: [gen("teles"), gen("ruido")], chorus: [gen("pulso"), gen("teles")], chorusComments: true,
+    verse: [gen("pared"), gen("zapping")], chorus: [gen("directo"), gen("marquesina", "senal", "QUE LE DEN POR CULO")], verseDim: .25, chorusComments: true,
     pool: [],
     key: [{ re: /que le den por culo/i, flash: true, mark: "temblor", text: { text: "QUE LE DEN POR CULO", size: .3, band: "senal", in: "caida", out: "rompe" } }],
   },
@@ -98,11 +98,14 @@ const clips = [], texts = [], icons = [], marks = [];
 /* ---------- fondos: un plano cada 8 compases ---------- */
 const sectionAt = x => spans.find(s => s.t0 <= x && x < s.t1 + BAR);
 if (cfg.cover) {
-  const g = ["teles", "barras", "rejilla", "pulso", "franjas", "ruido", "respira", "niebla"].sort(() => rnd() - .5);
-  const mv = ["deriva", "acercar", "alejar", "latido"];
-  let k = 0;
-  for (let x = 0; x < durationSec - .01; x += BAR * 8, k++)
-    clips.push({ id: id(), start: r3(x), end: r3(Math.min(durationSec, x + BAR * 8)), src: gen(g[k % g.length], k % 3 === 2 ? "crema" : "senal"), move: mv[k % mv.length], dim: .1 });
+  // versiones: los loops de besta, con la tele que se enciende al principio y se apaga al final
+  const g = ["zapping", "directo", "marquesina", "formas", "fotos", "pared", "estrobo", "tunel", "carta", "logo"].sort(() => rnd() - .5);
+  const mv = ["fijo", "acercar", "fijo", "latido"];
+  const n = Math.ceil((durationSec - .01) / (BAR * 8));
+  for (let k = 0, x = 0; k < n; x += BAR * 8, k++) {
+    const id_ = k === 0 || k === n - 1 ? "encendido" : g[(k - 1) % g.length];
+    clips.push({ id: id(), start: r3(x), end: r3(Math.min(durationSec, x + BAR * 8)), src: gen(id_, k % 3 === 2 ? "crema" : "senal"), move: id_ === "encendido" ? "fijo" : mv[k % mv.length], dim: .1 });
+  }
   for (let x = BAR * 16; x < durationSec; x += BAR * 16) marks.push({ id: id(), t: r3(x), dur: .4, kind: "flash" });
 } else {
   let k = 0;
