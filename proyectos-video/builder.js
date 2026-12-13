@@ -159,7 +159,7 @@ if (!cfg.cover) lines.forEach((ln, li) => {
     let size = ch ? (isHero ? (li % 3 === 0 ? .22 : .27) : .18) : isHero ? .23 : .14 + rnd() * .04;
     if (cfg.textBox && !ln.chorus) size *= .8;
     if (cfg.phrases) size = ch ? .11 : .095;
-    const caps = !calm && (ch || (isHero && rnd() < .6));
+    const caps = cfg.phrases ? ch : !calm && (ch || (isHero && rnd() < .6));
     const fonts = cfg.fonts || ["mano", "mano", "gruesa"];
     const font = calm ? (isHero ? "mano" : pick(["mano", "fina"])) : ch && cfg.chorusComments ? "gruesa" : isHero ? pick(fonts) : pick(["mano", "mano", "fina", fonts[0]]);
     const comment = ch && cfg.chorusComments;
