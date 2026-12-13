@@ -172,8 +172,8 @@ function drawText(g: CanvasRenderingContext2D, W: number, H: number, t: number, 
     // sobre la franja, el texto en oscuro salvo que se pida naranja sobre crema
     g.fillStyle = tx.band === "crema" && tx.color === "senal" ? PAL.senal : PAL.noche;
   } else {
-    // sombra suave para que se lea sobre cualquier fondo
-    g.shadowColor = "rgba(15,11,8,.85)"; g.shadowBlur = px * 0.18; g.shadowOffsetY = px * 0.04;
+    // sombra suave para que el crema se lea sobre cualquier fondo (el naranja y el oscuro van sobre fondos claros, sin sombra)
+    if (tx.color === "crema") { g.shadowColor = "rgba(15,11,8,.85)"; g.shadowBlur = px * 0.18; g.shadowOffsetY = px * 0.04; }
     g.fillStyle = COLOR[tx.color];
   }
   // con la «máquina», que el texto crezca desde la izquierda del renglón final
