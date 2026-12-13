@@ -6,9 +6,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import "@fontsource/shadows-into-light/400.css";
+import "@fontsource/permanent-marker/400.css";
+import "@fontsource/caveat-brush/400.css";
+import "@fontsource/jost/800-italic.css";
 import { api } from "@/data/api";
 import { useCollection } from "@/data/hooks";
-import type { Song, VPClip, VPIcon, VPMark, VPText, VideoProject } from "@/data/types";
+import type { Song, VPClip, VPFont, VPIcon, VPKaraoke, VPLyricStyle, VPMark, VPText, VideoProject } from "@/data/types";
 import { Button, Toggle, useToast } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { cx } from "@/lib/format";
@@ -19,7 +22,9 @@ import { media as library, type MediaItem } from "../lyric/local";
 import { MediaPool } from "../lyric/engine/media";
 import { GENERATED } from "../lyric/engine/backgrounds";
 import { BUILTIN_ICONS, beatLen, generateIcons, generateTexts, newClip, newIcon, newMark, newProject, newText, normalize, snap, sourceLines, uid } from "./model";
-import { FONTS, renderProject, type Ctx } from "./engine";
+import { FONTS, FONT_LOADS, placeOf, renderProject, type Ctx } from "./engine";
+import { MODELS, UPLOAD_MB, autoSync, decode, needsCompress, toMp3, type Step } from "./sync/auto";
+import { retime } from "./sync/warp";
 import { image, preload, whenImagesLoad } from "./assets";
 import { LOOPS, LOOP_FAMILIES, SERIES_VIDEOS, drawLoop, loopImages, type LoopFamily } from "./loops";
 import { PAL } from "../lyric/engine/text";
@@ -175,15 +180,68 @@ function Editor({ song }: { song: Song }) {
   }, [track.loading, track.src, p.audio?.url]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* cargar pista: en este ordenador y, si cabe, en la nube de la banda */
+  /* ---------- cargar la pista y sincronizar solo ---------- */
+  const [syncing, setSyncing] = useState<{ step: Step; progress: number } | null>(null);
+  const [model, setModel] = useState<keyof typeof MODELS>("rapido");
+  const cancelSync = useRef({ cancel: false });
+  const runSync = async (f: File, upload: boolean) => {
+    cancelSync.current = { cancel: false };
+    const step = (st: Step, progress = 0) => setSyncing({ step: st, progress });
+    step("tempo");
+    try {
+      const buf = await decode(f);
+      if (upload) {
+        let up = f;
+        if (needsCompress(f)) { step("comprimir"); up = await toMp3(buf, f.name, x => step("comprimir", x)); }
+        if (up.size <= UPLOAD_MB * 1024 * 1024) {
+          step("subir");
+          try {
+            const url = await api.uploadFile("musica", up);
+            if (!url.startsWith("blob:")) change(v => ({ ...v, audio: { name: up.name, url } }));
+          } catch (e) { toast(`La pista no se ha podido subir (${(e as Error).message}). Se queda en este ordenador.`, "error"); }
+        } else toast(`Incluso comprimida, la pista pesa más de ${UPLOAD_MB} MB: se queda en este ordenador.`, "error");
+      }
+      const hadSync = song.lyricSync?.lines.some(l => l.t != null) ? song.lyricSync : undefined;
+      let res: Awaited<ReturnType<typeof autoSync>>;
+      let voiceError = "";
+      try { res = await autoSync(song, buf, f.name, { model: MODELS[model].id, step, signal: cancelSync.current }); }
+      catch (e) {
+        if (cancelSync.current.cancel) throw e;
+        voiceError = (e as Error).message;
+        const { tempoOf } = await import("./sync/auto");
+        res = { tempo: await tempoOf(buf, song.bpm), heard: 0 };
+      }
+      const ratio = res.align ? res.align.matched / Math.max(1, res.align.words) : 0;
+      const good = !!res.sync && ratio >= 0.15;
+      if (good) await api.update("songs", song.id, { lyricSync: res.sync });
+      const songNow: Song = good ? { ...song, lyricSync: res.sync } : song;
+      const hasLyrics = sourceLines(song, p).lines.length > 0;
+      change(v => {
+        const moved = retime(v, song, { bpm: res.tempo.bpm, offset: res.tempo.offset, duration: buf.duration, sync: good ? res.sync : undefined, prev: hadSync });
+        return {
+          ...moved,
+          texts: hasLyrics ? generateTexts(songNow, moved, moved.seed) : moved.texts,
+          autoSync: { at: new Date().toISOString(), bpm: res.tempo.bpm, found: res.align?.matched ?? 0, words: res.align?.words ?? 0 },
+        };
+      });
+      step("listo");
+      const pct = Math.round(ratio * 100);
+      toast(!hasLyrics ? `Pista colocada: ${res.tempo.bpm} BPM. Esta canción no tiene letra en ensayos.`
+        : good ? `Sincronizado: ${res.tempo.bpm} BPM y el ${pct} % de la letra oída en la pista. Lo que no se oyó se ha repartido entre lo que sí.`
+        : voiceError ? `Tempo listo (${res.tempo.bpm} BPM), pero no se ha podido escuchar la voz (${voiceError}). La letra va por compases.`
+        : `Tempo listo (${res.tempo.bpm} BPM), pero en esta pista casi no se oye la voz: la letra va por compases. Márcala en el estudio con la barra espaciadora.`, good || !hasLyrics ? undefined : "error");
+    } catch (e) {
+      if (!cancelSync.current.cancel) toast(`No se ha podido sincronizar: ${(e as Error).message}`, "error");
+    } finally { setSyncing(null); }
+  };
   const loadTrack = async (f: File) => {
     try { await track.load(f); } catch { toast("No se ha podido leer el audio.", "error"); return; }
-    if (f.size > MAX_MB * 1024 * 1024) { toast(`La pista pesa más de ${MAX_MB} MB: se queda solo en este ordenador. Expórtala en MP3 o M4A para compartirla.`); return; }
-    setCloudMsg("subiendo la pista a la nube…");
-    try {
-      const url = await api.uploadFile("musica", f);
-      if (!url.startsWith("blob:")) change(v => ({ ...v, audio: { name: f.name, url } }));
-      setCloudMsg("");
-    } catch (e) { setCloudMsg(""); toast(`La pista no se ha podido subir (${(e as Error).message}). Se queda en este ordenador.`, "error"); }
+    await runSync(f, true);
+  };
+  const resync = async () => {
+    if (!track.src) { toast("Carga primero la pista.", "error"); return; }
+    const blob = await fetch(track.src).then(r => r.blob());
+    await runSync(new File([blob], track.name || "pista", { type: blob.type }), false);
   };
   const live = useRef({ p, ctx }); live.current = { p, ctx };
   useEffect(() => {
@@ -207,7 +265,7 @@ function Editor({ song }: { song: Song }) {
       }
       raf = requestAnimationFrame(loop);
     };
-    void Promise.all([document.fonts.load("800 40px Jost"), document.fonts.load('400 40px "Shadows Into Light"'), document.fonts.load('500 40px "DM Mono"')])
+    void Promise.all(FONT_LOADS.map(f => document.fonts.load(f)))
       .finally(() => { raf = requestAnimationFrame(loop); });
     return () => cancelAnimationFrame(raf);
   }, [pool]);
@@ -259,7 +317,7 @@ function Editor({ song }: { song: Song }) {
   const generate = () => {
     const { lines, synced } = sourceLines(song, p);
     if (!lines.length) { toast("Esta canción no tiene letra en ensayos todavía.", "error"); return; }
-    if (p.texts.length && !confirm(`Esto cambia los ${p.texts.length} textos de la pista de letra por una letra dinámica nueva. ¿Seguro? (se puede deshacer)`)) return;
+    if (p.texts.length && !confirm(`Esto cambia los ${p.texts.length} textos de la pista de letra por una letra nueva. ¿Seguro? (se puede deshacer)`)) return;
     const seed = Math.floor(Math.random() * 1e9);
     change(v => ({ ...v, seed, texts: generateTexts(song, { ...v, seed }, seed) }));
     toast(synced ? "Letra dinámica generada con los tiempos de la letra sincronizada." : "Letra dinámica generada por compases. Cuando sincronices la letra con la pista, vuelve a generarla para que caiga en su sitio.");
@@ -289,12 +347,19 @@ function Editor({ song }: { song: Song }) {
   const onPreviewDown = (e: RPointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, t = nowRef.current;
-    const hitT = [...p.texts].reverse().find(tx => tx.start <= t && t < tx.end && Math.abs(tx.x - x) < Math.max(0.08, tx.text.length * tx.size * 0.22 * (p.height / p.width)) && Math.abs(tx.y - y) < tx.size * 0.6);
+    const g2 = e.currentTarget.getContext("2d")!, cw = e.currentTarget.width, ch = e.currentTarget.height;
+    const hitT = [...p.texts].reverse().find(tx => {
+      if (!(tx.start <= t && t < tx.end)) return false;
+      const pl = placeOf(g2, p, cw, ch, tx.id);
+      return Math.abs(pl.x - x) < Math.max(0.06, pl.w / 2) && Math.abs(pl.y - y) < Math.max(0.05, pl.h / 2);
+    });
     const hitI = !hitT && [...p.icons].reverse().find(ic => ic.start <= t && t < ic.end && Math.abs(ic.x - x) < ic.size * 0.5 * (p.height / p.width) && Math.abs(ic.y - y) < ic.size * 0.5);
     const hit = hitT ? { kind: "text" as const, it: hitT } : hitI ? { kind: "icon" as const, it: hitI } : null;
     if (!hit) return;
     setSel({ kind: hit.kind, id: hit.it.id });
-    dragPrev.current = { kind: hit.kind, id: hit.it.id, dx: hit.it.x - x, dy: hit.it.y - y };
+    // al arrastrar un texto se parte de donde se ve (puede estar apartado para no pisar a otro)
+    const at = hit.kind === "text" ? placeOf(e.currentTarget.getContext("2d")!, p, e.currentTarget.width, e.currentTarget.height, hit.it.id) : hit.it;
+    dragPrev.current = { kind: hit.kind, id: hit.it.id, dx: at.x - x, dy: at.y - y };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPreviewMove = (e: RPointerEvent<HTMLCanvasElement>) => {
@@ -358,7 +423,7 @@ function Editor({ song }: { song: Song }) {
                 <Icon name={playing ? "pause" : "play"} size={18} />
               </button>
               <span className="font-mono tabular-nums text-sm w-[170px] shrink-0 whitespace-nowrap">{clock(now)} / {clock(p.durationSec)}</span>
-              <span className="font-mono text-xs text-crema/60">compás {Math.floor((now - p.offsetSec) / (beatLen(p) * 4)) + 1}</span>
+              <span className="font-mono text-xs text-crema/60">compás {Math.max(1, Math.floor((now - p.offsetSec) / (beatLen(p) * 4)) + 1)}</span>
               {!track.src && !track.loading && <span className="text-xs text-crema/60 truncate">Sin pista: el reloj va por tempo ({p.bpm} BPM). Carga la pista para oírla y sincronizar.</span>}
               {track.src && <audio ref={audioRef} src={track.src} preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />}
             </div>
@@ -368,7 +433,7 @@ function Editor({ song }: { song: Song }) {
 
         <aside className="min-h-0 border-l border-crema/10 overflow-y-auto p-4 flex flex-col gap-5">
           {sels.length > 1 && <MultiPanel sels={sels} onRemove={remove} onDuplicate={duplicate} onClear={() => setSels([])} />}
-          {!sels.length && <ProjectPanel p={p} change={change} song={song} generate={generate} />}
+          {!sels.length && <ProjectPanel p={p} change={change} song={song} generate={generate} resync={resync} hasTrack={!!track.src} model={model} setModel={setModel} />}
           {selected && sel?.kind === "text" && <TextPanel it={selected as VPText} set={(fn, k) => patch<VPText>("text", sel.id, fn, k)} />}
           {selected && sel?.kind === "clip" && <ClipPanel p={p} it={selected as VPClip} set={(fn, k) => patch<VPClip>("clip", sel.id, fn, k)} />}
           {selected && sel?.kind === "icon" && <IconPanel it={selected as VPIcon} set={(fn, k) => patch<VPIcon>("icon", sel.id, fn, k)} />}
@@ -384,6 +449,7 @@ function Editor({ song }: { song: Song }) {
         </aside>
       </div>
 
+      {syncing && <SyncModal s={syncing} onCancel={() => { cancelSync.current.cancel = true; }} />}
       {exporting && (
         <div className="fixed inset-0 bg-noche/90 grid place-items-center z-50">
           <div className="w-[min(460px,90vw)] rounded-[20px] bg-tubo p-6 flex flex-col gap-3">
@@ -551,7 +617,7 @@ function Timeline({ p, now, seek, sels, setSels, change, patch, add, generate }:
         <Button size="sm" variant="ghost" onClick={() => add("text")}>+ texto</Button>
         <Button size="sm" variant="ghost" onClick={() => add("icon")}>+ dibujo</Button>
         <Button size="sm" variant="ghost" onClick={() => add("mark")}>+ momento</Button>
-        <Button size="sm" variant="primary" onClick={generate}>generar letra dinámica</Button>
+        <Button size="sm" variant="primary" onClick={generate}>generar la letra</Button>
         <span className="flex-1" />
         <label className="inline-flex items-center gap-2 text-xs text-crema/70"><input type="checkbox" checked={snapOn} onChange={e => setSnapOn(e.target.checked)} className="accent-[var(--color-senal)]" />ajustar al pulso</label>
         <label className="inline-flex items-center gap-2 text-xs text-crema/70">zoom<input type="range" min={6} max={140} value={zoom} onChange={e => setZoom(Number(e.target.value))} className="w-28 accent-[var(--color-senal)]" /></label>
@@ -686,6 +752,9 @@ function TextPanel({ it, set }: { it: VPText; set: SetFn<VPText> }) {
       </Group>
       <Group title="entrada"><Chips value={it.in} options={[{ id: "golpe", label: "golpe" }, { id: "caida", label: "cae de golpe" }, { id: "desliza", label: "desliza" }, { id: "desenfoque", label: "desenfoque" }, { id: "maquina", label: "máquina" }, { id: "corte", label: "corte" }]} onChange={v => set(x => ({ ...x, in: v }))} /></Group>
       <Group title="salida"><Chips value={it.out} options={[{ id: "fundido", label: "fundido" }, { id: "sube", label: "sube" }, { id: "rompe", label: "estalla" }, { id: "corte", label: "corte" }]} onChange={v => set(x => ({ ...x, out: v }))} /></Group>
+      <Group title="karaoke" hint="Qué pasa con cada palabra cuando se canta (con la letra sincronizada, cae en su sitio).">
+        <Chips<VPKaraoke> value={it.karaoke ?? "no"} options={[{ id: "no", label: "no" }, { id: "relleno", label: "se llena" }, { id: "borra", label: "se borra" }, { id: "aparece", label: "aparece" }, { id: "salta", label: "salta" }, { id: "subraya", label: "subraya" }]} onChange={v => set(x => ({ ...x, karaoke: v }))} />
+      </Group>
       <Toggle checked={it.pulse} onChange={v => set(x => ({ ...x, pulse: v }))} label="late con el pulso" />
     </>
   );
@@ -894,8 +963,42 @@ const FORMATS = [
   { w: 1920, h: 960, label: "1920×960 · 2:1 (pantalla 8×4 m)" }, { w: 1080, h: 1920, label: "vertical" },
 ];
 
-function ProjectPanel({ p, change, song, generate }: { p: VideoProject; change: (fn: (v: VideoProject) => VideoProject, key?: string) => void; song: Song; generate: () => void }) {
+const STEPS: { id: Step; label: string }[] = [
+  { id: "comprimir", label: "comprimiendo la pista" }, { id: "subir", label: "subiéndola a la nube de la banda" }, { id: "tempo", label: "sacando el tempo" },
+  { id: "modelo", label: "preparando el oído (la primera vez baja el modelo de voz)" }, { id: "escuchar", label: "escuchando la voz" }, { id: "colocar", label: "colocando la letra y el vídeo" },
+];
+function SyncModal({ s, onCancel }: { s: { step: Step; progress: number }; onCancel: () => void }) {
+  const at = STEPS.findIndex(x => x.id === s.step);
+  return (
+    <div className="fixed inset-0 bg-noche/90 grid place-items-center z-50">
+      <div className="w-[min(500px,92vw)] rounded-[20px] bg-tubo p-6 flex flex-col gap-3">
+        <p className="text-lg font-bold">Sincronizando con la pista</p>
+        <ol className="flex flex-col gap-1.5">
+          {STEPS.map((x, i) => (
+            <li key={x.id} className={cx("text-sm flex items-center gap-2", i < at ? "text-crema/50" : i === at ? "text-crema font-semibold" : "text-crema/35")}>
+              <span className="w-4 font-mono">{i < at ? "✓" : i === at ? "›" : "·"}</span>{x.label}
+              {i === at && s.progress > 0 && s.progress < 1 && <span className="font-mono text-xs text-senal-suave">{Math.round(s.progress * 100)} %</span>}
+            </li>
+          ))}
+        </ol>
+        <div className="h-2 rounded-full bg-crema/10 overflow-hidden"><div className="h-full bg-senal transition-all" style={{ width: `${Math.round(((Math.max(0, at) + s.progress) / STEPS.length) * 100)}%` }} /></div>
+        <p className="text-xs text-crema/60">Puede tardar un par de minutos (lo que más, escuchar la voz). No cierres la pestaña.</p>
+        <Button variant="ghost" onClick={onCancel}>cancelar</Button>
+      </div>
+    </div>
+  );
+}
+
+const LYRIC_STYLES: { id: VPLyricStyle; label: string }[] = [
+  { id: "dinamica", label: "dinámica" }, { id: "relleno", label: "karaoke: se llena" }, { id: "borra", label: "karaoke: se borra" },
+  { id: "aparece", label: "karaoke: aparece" }, { id: "salta", label: "karaoke: salta" }, { id: "subraya", label: "karaoke: subraya" },
+];
+function ProjectPanel({ p, change, song, generate, resync, hasTrack, model, setModel }: {
+  p: VideoProject; change: (fn: (v: VideoProject) => VideoProject, key?: string) => void; song: Song; generate: () => void;
+  resync: () => void; hasTrack: boolean; model: keyof typeof MODELS; setModel: (m: keyof typeof MODELS) => void;
+}) {
   const synced = !!song.lyricSync?.lines.some(l => l.t != null);
+  const a = p.autoSync;
   return (
     <>
       <div className="rounded-[16px] bg-tubo p-4 flex flex-col gap-2">
@@ -903,9 +1006,20 @@ function ProjectPanel({ p, change, song, generate }: { p: VideoProject; change: 
         <p className="text-sm text-crema/70">Pulsa un bloque de la línea de tiempo para retocarlo aquí. Arrástralo para moverlo y tira del borde derecho para alargarlo. Los textos y dibujos también se arrastran sobre la vista previa.</p>
         <p className="text-xs text-crema/55">Espacio: reproducir · ⌘Z: deshacer · ⌘D: duplicar · ←/→: compás · Supr: borrar</p>
       </div>
-      <Group title="letra" hint={synced ? "La canción tiene la letra sincronizada: la letra dinámica cae en su sitio." : "La letra aún no está sincronizada con la pista: se reparte por compases según el tempo. Cuando se sincronice, vuelve a generarla."}>
-        <Button variant="primary" onClick={generate}>generar letra dinámica</Button>
-        <Link to={`/media/letra/${song.id}`} className="text-sm underline text-crema/70">sincronizar la letra con la pista</Link>
+      <Group title="sincronización automática" hint="Al cargar la pista se hace solo: se comprime y se sube a la nube, se saca el tempo, se escucha la voz (Whisper, de código abierto, dentro del navegador: nada sale de aquí) y se coloca la letra de ensayos palabra a palabra. Luego se recoloca todo el vídeo y se rehace la letra (⌘Z lo deshace).">
+        {a && <p className="text-sm">Última: <b>{a.bpm} BPM</b>{a.words ? <> · <b>{Math.round((a.found / a.words) * 100)} %</b> de la letra oída</> : null} · {new Date(a.at).toLocaleDateString("es")}</p>}
+        <Chips value={model} options={(Object.keys(MODELS) as (keyof typeof MODELS)[]).map(k => ({ id: k, label: k === "rapido" ? "oído rápido" : "oído preciso" }))} onChange={setModel} />
+        <p className="text-xs text-crema/55">{MODELS[model].label}</p>
+        <Button variant="ghost" onClick={resync} disabled={!hasTrack}>{hasTrack ? "sincronizar otra vez con la pista" : "carga la pista arriba para sincronizar"}</Button>
+        <Link to={`/media/letra/${song.id}`} className="text-sm underline text-crema/70">corregir a mano alguna línea (estudio de sincronía)</Link>
+      </Group>
+      <Group title="letra" hint={synced ? "La letra está sincronizada: cae donde se canta." : "La letra aún no está sincronizada: se reparte por compases según el tempo."}>
+        <p className="text-xs text-crema/55">Estilo</p>
+        <Chips value={p.lyricStyle ?? "dinamica"} options={LYRIC_STYLES} onChange={v => change(x => ({ ...x, lyricStyle: v }))} />
+        <p className="text-xs text-crema/55">Tipografía</p>
+        <Chips value={p.lyricFont ?? "mezcla"} options={[{ id: "mezcla" as const, label: "mezcla" }, ...(Object.keys(FONTS) as VPFont[]).map(f => ({ id: f, label: FONTS[f].label }))]} onChange={v => change(x => ({ ...x, lyricFont: v }))} />
+        <Button variant="primary" onClick={generate}>generar la letra</Button>
+        <p className="text-xs text-crema/55">Los textos se apartan solos para no pisarse: si dos coinciden, el segundo se mueve o se encoge.</p>
       </Group>
       <Sprinkle p={p} change={change} song={song} />
       <ImportExport p={p} change={change} song={song} />

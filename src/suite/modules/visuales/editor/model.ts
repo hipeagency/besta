@@ -1,9 +1,9 @@
 /* Editor de vídeo: el proyecto de cada canción, sus valores por defecto,
    el tempo y el generador de «letra dinámica» (palabras que cambian de
    sitio, tamaño, tipografía y entrada). Sin React ni canvas. */
-import type { LyricSync, Song, VPClip, VPIcon, VPMark, VPText, VideoProject } from "@/data/types";
+import type { LyricSync, Song, VPClip, VPFont, VPIcon, VPLyricStyle, VPMark, VPText, VideoProject } from "@/data/types";
 import { hash, rng } from "../lyric/engine/style";
-import { lineEnd, wordTimes } from "../lyric/sync";
+import { lineEnd, lyricSections, wordTimes } from "../lyric/sync";
 
 export const uid = () => crypto.randomUUID();
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
@@ -73,7 +73,7 @@ export function normalize(p: VideoProject): VideoProject {
 }
 
 /* ---------- letra dinámica ---------- */
-interface SrcLine { section: string; words: string[]; times: number[]; end: number }
+export interface SrcLine { section: string; words: string[]; times: number[]; end: number }
 
 /* Las líneas con sus tiempos: de la letra sincronizada si la hay; si no,
    repartidas por compases según el tempo, para ir diseñando antes de
@@ -89,11 +89,18 @@ export function sourceLines(song: Song, p: VideoProject): { lines: SrcLine[]; sy
     });
     return { lines: out, synced: true };
   }
+  return { lines: barLines(song, p), synced: false };
+}
+
+/* La letra repartida por compases (igual que el montador de proyectos):
+   dos de entrada, dos por línea, uno entre secciones y dos por cada
+   sección instrumental. */
+export function barLines(song: Song, p: Pick<VideoProject, "bpm" | "offsetSec">): SrcLine[] {
   const b = beatLen(p), bar = b * 4;
   let t = p.offsetSec + bar * 2;          // dos compases de entrada
   const out: SrcLine[] = [];
-  for (const sec of song.sections) {
-    const ls = sec.lines.map(l => l.lyric.trim()).filter(Boolean);
+  for (const sec of lyricSections(song)) {
+    const ls = sec.lines.map(l => l.text);
     if (!ls.length) { t += bar * 2; continue; }
     for (const text of ls) {
       const words = text.split(/\s+/);
@@ -104,7 +111,7 @@ export function sourceLines(song: Song, p: VideoProject): { lines: SrcLine[]; sy
     }
     t += bar;                            // respiro entre secciones
   }
-  return { lines: out, synced: false };
+  return out;
 }
 
 const SHORT = /^(y|e|o|u|a|de|del|la|el|lo|los|las|en|con|por|que|se|me|te|tu|mi|un|una|ni|si|no|ya|al|pa|na)$/i;
@@ -112,13 +119,13 @@ const isChorus = (s: string) => /estrib|coro|chorus/i.test(s);
 
 /* Trocear una línea en golpes de 1-3 palabras: las cortas van con la siguiente. */
 function chunks(words: string[], times: number[]) {
-  const out: { text: string; t: number }[] = [];
-  let buf: string[] = [], t0 = 0;
+  const out: { text: string; t: number; wt: number[] }[] = [];
+  let buf: string[] = [], wt: number[] = [], t0 = 0;
   words.forEach((w, i) => {
     if (!buf.length) t0 = times[i];
-    buf.push(w);
+    buf.push(w); wt.push(times[i]);
     const clean = w.replace(/[.,;:!?¿¡"«»]/g, "");
-    if (!SHORT.test(clean) || buf.length >= 3 || i === words.length - 1) { out.push({ text: buf.join(" ").replace(/[,;.]$/, ""), t: t0 }); buf = []; }
+    if (!SHORT.test(clean) || buf.length >= 3 || i === words.length - 1) { out.push({ text: buf.join(" ").replace(/[,;.]$/, ""), t: t0, wt }); buf = []; wt = []; }
   });
   return out;
 }
@@ -126,10 +133,33 @@ function chunks(words: string[], times: number[]) {
 const INS = ["golpe", "desliza", "golpe", "desenfoque", "caida", "golpe", "maquina"] as const;
 
 /* Genera la pista de letra: cada golpe en su sitio, con su tamaño y entrada.
-   Determinista por semilla. Todo queda editable después. */
+   Determinista por semilla. Todo queda editable después.
+   Estilo «dinámica»: golpes de 1-3 palabras repartidos por la pantalla.
+   Estilos karaoke: la línea entera y, palabra a palabra, el efecto elegido. */
+const MIX_FONTS: VPFont[] = ["mano", "gruesa", "rotulador"];
 export function generateTexts(song: Song, p: VideoProject, seed = p.seed): VPText[] {
   const { lines } = sourceLines(song, p);
+  const style: VPLyricStyle = p.lyricStyle ?? "dinamica";
+  const fixed = p.lyricFont && p.lyricFont !== "mezcla" ? p.lyricFont : null;
   const out: VPText[] = [];
+  if (style !== "dinamica") {
+    lines.forEach((ln, li) => {
+      const r = rng(hash(seed, li, 53));
+      const chorus = isChorus(ln.section);
+      const next = lines[li + 1]?.times[0] ?? ln.end;
+      const end = Math.min(ln.end, next);
+      const font = fixed ?? (chorus ? (r() < 0.6 ? "rotulador" : "gruesa") : r() < 0.7 ? "mano" : "gruesa");
+      out.push({
+        id: uid(), start: r3(Math.max(0, ln.times[0] - 0.25)), end: r3(Math.max(ln.times[0] + 0.8, end)),
+        text: chorus ? ln.words.join(" ").toLocaleUpperCase("es") : ln.words.join(" "),
+        font, size: r3(chorus ? 0.2 : 0.15), x: 0.5, y: r3(chorus ? 0.5 : li % 2 ? 0.4 : 0.6), rot: chorus ? Math.round((r() - 0.5) * 6) : 0,
+        color: "crema", band: chorus && li % 3 === 0 ? "senal" : "no",
+        in: chorus ? "golpe" : "desliza", out: style === "borra" ? "corte" : "fundido", pulse: chorus,
+        wt: ln.times.map(r3), karaoke: style,
+      });
+    });
+    return out;
+  }
   lines.forEach((ln, li) => {
     const r = rng(hash(seed, li, 31));
     const chorus = isChorus(ln.section);
@@ -145,17 +175,18 @@ export function generateTexts(song: Song, p: VideoProject, seed = p.seed): VPTex
       const x = 0.5 + side * (i % 2 ? -1 : 1) * (0.08 + r() * 0.14) * (isHero ? 0.4 : 1);
       const big = chorus ? (isHero ? 0.3 : 0.2) : isHero ? 0.24 : 0.14 + r() * 0.04;
       const caps = chorus || (isHero && r() < 0.6);
-      const font = chorus ? (r() < 0.7 ? "mano" : "gruesa") : isHero ? (r() < 0.6 ? "mano" : "gruesa") : (r() < 0.75 ? "mano" : "fina");
+      const mixed: VPFont = chorus ? (r() < 0.5 ? "mano" : r() < 0.6 ? "rotulador" : "gruesa") : isHero ? (r() < 0.55 ? "mano" : r() < 0.5 ? "rotulador" : "gruesa") : (r() < 0.75 ? "mano" : "fina");
       out.push({
         id: uid(), start: r3(c.t), end: r3(Math.max(c.t + 0.6, ln.end)),
         text: caps ? c.text.toLocaleUpperCase("es") : c.text,
-        font, size: r3(big), x: r3(Math.min(0.8, Math.max(0.2, x))), y: r3(yBand + (r() - 0.5) * 0.06),
+        font: fixed ?? mixed, size: r3(big), x: r3(Math.min(0.8, Math.max(0.2, x))), y: r3(yBand + (r() - 0.5) * 0.06),
         rot: Math.round((r() - 0.5) * (isHero ? 10 : 6)),
         color: "crema",
         band: chorus && isHero && li % 2 === 0 ? "senal" : "no",
         in: chorus && isHero ? "caida" : INS[Math.floor(r() * INS.length)],
         out: chorus && isHero ? "rompe" : r() < 0.7 ? "fundido" : "sube",
         pulse: chorus || isHero,
+        wt: c.wt.map(r3),
       });
     });
   });

@@ -211,7 +211,10 @@ export type VPSource =
   | { kind: "media"; id: string; name: string; fit: "cover" | "contain"; url?: string } // foto, vídeo o GIF de la biblioteca (url: copia en la nube de la banda)
   | { kind: "color"; color: string };
 export interface VPClip { id: ID; start: number; end: number; src: VPSource; move: VPMove; dim: number }   // dim: 0..1 oscurecer
-export type VPFont = "mano" | "gruesa" | "fina" | "maquina";
+export type VPFont = "mano" | "gruesa" | "fina" | "maquina" | "rotulador" | "brocha" | "cursiva" | "contorno";
+/* Karaoke: qué pasa con cada palabra cuando se canta. */
+export type VPKaraoke = "no" | "relleno" | "borra" | "aparece" | "salta" | "subraya";
+export type VPLyricStyle = "dinamica" | Exclude<VPKaraoke, "no">;
 export type VPIn = "golpe" | "caida" | "desliza" | "desenfoque" | "maquina" | "corte";
 export type VPOut = "fundido" | "corte" | "sube" | "rompe";
 export interface VPText {
@@ -221,6 +224,8 @@ export interface VPText {
   color: "crema" | "senal" | "noche";
   band: "no" | "senal" | "crema";    // franja detrás
   in: VPIn; out: VPOut; pulse: boolean;   // pulse: late con cada pulso
+  wt?: number[];                     // cuándo se canta cada palabra del texto (s); si no cuadra con el texto, se reparte
+  karaoke?: VPKaraoke;
 }
 export type VPIconAnim = "aparece" | "late" | "rompe" | "gira";
 export interface VPIcon {
@@ -243,6 +248,9 @@ export interface VideoProject {
   overlay: { scan: boolean; grain: boolean; vignette: boolean };
   seed: number;
   audio?: { name: string; url: string };   // la pista, compartida con la banda
+  lyricStyle?: VPLyricStyle;         // cómo se genera la letra
+  lyricFont?: VPFont | "mezcla";
+  autoSync?: { at: ISODateTime; bpm: number; found: number; words: number };   // resultado de la última sincronización automática
   updatedAt: ISODateTime;
 }
 

@@ -3,14 +3,32 @@
    lo usan el estudio de sincronía y, luego, el motor del vídeo. */
 import type { LyricLine, LyricSync, LyricWord, Song } from "@/data/types";
 
+/* Lo que no es letra para la pantalla: intros, solos e instrumentales con
+   notas para la banda («entramos», «vuelta»…) y renglones de acordes. */
+const INSTR_SECTION = /intro|solo|instrumental|outro instr/i;
+const INSTR_WORDS = /\b(entramos|vuelta|batería|bateria|solo [a-z]+$|sin voz)\b/i;
+export function isChordLine(x: string) {
+  const w = x.trim().split(/\s+/);
+  return /^(intro|outro|solo)\b/i.test(x.trim()) ||
+    w.filter(v => /^([A-G][#b]?(m|maj7?|m7|7|sus\d?|dim|add\d|aug)?(\/?[A-G][#b]?)?|con[A-G]\w*|-|–|x\d|\|)$/.test(v)).length >= w.length * 0.6;
+}
+/* Secciones con sus renglones de letra (vacías si son instrumentales). */
+export function lyricSections(song: Song): { id: string; name: string; lines: { i: number; text: string }[] }[] {
+  return song.sections.map(sec => {
+    const all = sec.lines.map((l, i) => ({ i, text: l.lyric.trim() })).filter(l => l.text);
+    const instr = INSTR_SECTION.test(sec.name) || all.some(l => INSTR_WORDS.test(l.text));
+    return { id: sec.id, name: sec.name, lines: instr ? [] : all.filter(l => !isChordLine(l.text)) };
+  });
+}
+
 /* Las líneas con letra de la canción, en orden. */
 export function linesFromSong(song: Song): LyricLine[] {
   const out: LyricLine[] = [];
-  for (const sec of song.sections) {
-    sec.lines.forEach((l, i) => {
-      const words = l.lyric.trim().split(/\s+/).filter(Boolean).map((text): LyricWord => ({ text }));
-      if (words.length) out.push({ id: `${sec.id}:${i}`, sectionId: sec.id, section: sec.name, words });
-    });
+  for (const sec of lyricSections(song)) {
+    for (const l of sec.lines) {
+      const words = l.text.split(/\s+/).filter(Boolean).map((text): LyricWord => ({ text }));
+      if (words.length) out.push({ id: `${sec.id}:${l.i}`, sectionId: sec.id, section: sec.name, words });
+    }
   }
   return out;
 }

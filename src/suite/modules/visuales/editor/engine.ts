@@ -20,12 +20,18 @@ const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const easeOut = (p: number) => 1 - (1 - p) ** 3;
 const noise = (...xs: number[]) => (hash(...xs) % 10000) / 10000;
 
-export const FONTS: Record<VPText["font"], { css: (px: number) => string; label: string; scale: number }> = {
+export const FONTS: Record<VPText["font"], { css: (px: number) => string; label: string; scale: number; outline?: boolean }> = {
   mano: { css: px => `400 ${px}px "Shadows Into Light", cursive`, label: "a mano", scale: 1.15 },
+  rotulador: { css: px => `400 ${px}px "Permanent Marker", cursive`, label: "rotulador", scale: 0.95 },
+  brocha: { css: px => `400 ${px}px "Caveat Brush", cursive`, label: "brocha", scale: 1.15 },
   gruesa: { css: px => `800 ${px}px Jost, system-ui, sans-serif`, label: "gruesa", scale: 1 },
+  cursiva: { css: px => `italic 800 ${px}px Jost, system-ui, sans-serif`, label: "cursiva", scale: 1 },
+  contorno: { css: px => `800 ${px}px Jost, system-ui, sans-serif`, label: "contorno", scale: 1, outline: true },
   fina: { css: px => `400 ${px}px Jost, system-ui, sans-serif`, label: "fina", scale: 1 },
   maquina: { css: px => `500 ${px}px "DM Mono", ui-monospace, monospace`, label: "máquina", scale: 0.9 },
 };
+/* Para tener las tipografías listas antes de pintar o exportar. */
+export const FONT_LOADS = ['800 40px Jost', 'italic 800 40px Jost', '400 40px Jost', '400 40px "Shadows Into Light"', '400 40px "Permanent Marker"', '400 40px "Caveat Brush"', '500 40px "DM Mono"'];
 const COLOR = { crema: PAL.crema, senal: PAL.senal, noche: PAL.noche };
 
 /* ---------- capas ---------- */
@@ -128,23 +134,145 @@ function drawIcon(g: CanvasRenderingContext2D, W: number, H: number, t: number, 
 }
 
 /* ---------- letra ---------- */
+/* Repartir el texto en renglones: uno si cabe; si no, dos o tres
+   equilibrados; y si aun así no cabe, más pequeño. */
+interface Laid { px: number; lineH: number; lines: { words: { text: string; w: number; gi: number }[]; width: number }[]; width: number; height: number; space: number }
+function layout(g: CanvasRenderingContext2D, tx: VPText, W: number, H: number, sizeK = 1): Laid {
+  const F = FONTS[tx.font];
+  let px = tx.size * H * F.scale * sizeK;
+  const words = tx.text.split(/\s+/).filter(Boolean);
+  const maxW = W * 0.88;
+  const build = () => {
+    g.font = F.css(px);
+    const ws = words.map(w => g.measureText(w).width), space = g.measureText(" ").width + px * 0.05;   // un poco más de aire: las letras a mano se salen de su caja
+    const width = (a: number, b: number) => ws.slice(a, b).reduce((x, y) => x + y, 0) + space * Math.max(0, b - a - 1);
+    let cuts: number[] = [];
+    if (width(0, words.length) > maxW && words.length > 1) {
+      // dos renglones: el corte que deja el más largo más corto
+      let best = 1, bw = Infinity;
+      for (let c = 1; c < words.length; c++) { const m = Math.max(width(0, c), width(c, words.length)); if (m < bw) { bw = m; best = c; } }
+      cuts = [best];
+      if (bw > maxW && words.length > 2) {
+        let b3: number[] = [], m3 = Infinity;
+        for (let a = 1; a < words.length - 1; a++) for (let b = a + 1; b < words.length; b++) {
+          const m = Math.max(width(0, a), width(a, b), width(b, words.length)); if (m < m3) { m3 = m; b3 = [a, b]; }
+        }
+        cuts = b3;
+      }
+    }
+    const bounds = [0, ...cuts, words.length];
+    const lines = bounds.slice(0, -1).map((a, i) => ({ words: words.slice(a, bounds[i + 1]).map((text, k) => ({ text, w: ws[a + k], gi: a + k })), width: width(a, bounds[i + 1]) }));
+    return { lines, space, width: Math.max(...lines.map(l => l.width), 1) };
+  };
+  let r = build();
+  if (r.width > maxW) { px *= maxW / r.width; r = build(); }
+  const lineH = px * (tx.font === "maquina" ? 1.15 : 1.02);
+  if (lineH * r.lines.length > H * 0.8) { px *= (H * 0.8) / (lineH * r.lines.length); r = build(); }
+  const lh = px * (tx.font === "maquina" ? 1.15 : 1.02);
+  return { px, lineH: lh, lines: r.lines, width: r.width, height: lh * r.lines.length, space: r.space };
+}
+
+/* Cuándo se canta cada palabra: lo guardado si cuadra con el texto; si no, repartido. */
+function wordStarts(tx: VPText, n: number): number[] {
+  if (tx.wt && tx.wt.length === n) return tx.wt;
+  const span = Math.min(tx.end - tx.start, Math.max(0.6, n * 0.32)) * 0.85;
+  return Array.from({ length: n }, (_, i) => tx.start + (span * i) / Math.max(1, n));
+}
+
+/* Colocación sin solapes: cada texto se mira contra los que ya estaban en
+   pantalla durante su tiempo; si choca, se aparta (arriba o abajo, o a un
+   lado) y, si no hay sitio, se encoge. Se calcula una vez por proyecto y
+   tamaño, así que un texto no salta de sitio mientras está en pantalla. */
+interface Place { x: number; y: number; k: number }
+let placeCache: { key: unknown; W: number; H: number; epoch: number; map: Map<string, Place> } | null = null;
+let fontEpoch = 0;
+if (typeof document !== "undefined" && document.fonts) document.fonts.addEventListener("loadingdone", () => { fontEpoch++; });
+function placements(g: CanvasRenderingContext2D, p: VideoProject, W: number, H: number) {
+  if (placeCache && placeCache.key === p.texts && placeCache.W === W && placeCache.H === H && placeCache.epoch === fontEpoch) return placeCache.map;
+  const map = new Map<string, Place>();
+  const placed: { s: number; e: number; x0: number; x1: number; y0: number; y1: number }[] = [];
+  const mx = W * 0.04, my = H * 0.04, gap = H * 0.015;
+  const box = (tx: VPText, k: number, cx: number, cy: number) => {
+    const L = layout(g, tx, W, H, k);
+    const rot = Math.abs((tx.rot * Math.PI) / 180);
+    const w = L.width * Math.cos(rot) + L.height * Math.sin(rot) + L.px * 0.2, h = L.height * Math.cos(rot) + L.width * Math.sin(rot) * 0.6;
+    const x = w + mx * 2 >= W ? W / 2 : Math.min(W - mx - w / 2, Math.max(mx + w / 2, cx));
+    const y = h + my * 2 >= H ? H / 2 : Math.min(H - my - h / 2, Math.max(my + h / 2, cy));
+    return { x, y, x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
+  };
+  const hits = (b: { x0: number; x1: number; y0: number; y1: number }, s: number, e: number) => {
+    let o = 0;
+    for (const q of placed) {
+      if (q.s >= e - 0.05 || s >= q.e - 0.05) continue;   // no coinciden en el tiempo
+      const ox = Math.min(b.x1, q.x1) - Math.max(b.x0, q.x0) + gap, oy = Math.min(b.y1, q.y1) - Math.max(b.y0, q.y0) + gap;
+      if (ox > 0 && oy > 0) o += ox * oy;
+    }
+    return o;
+  };
+  for (const tx of [...p.texts].sort((a, b) => a.start - b.start || a.id.localeCompare(b.id))) {
+    let best: { b: ReturnType<typeof box>; k: number; o: number } | null = null;
+    search: for (const k of [1, 0.85, 0.72, 0.6]) {
+      const dys = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.42, -0.42, 0.55, -0.55];
+      const dxs = [0, -0.22, 0.22];
+      for (const dx of dxs) for (const dy of dys) {
+        const b = box(tx, k, (tx.x + dx) * W, (tx.y + dy) * H);
+        const o = hits(b, tx.start, tx.end);
+        if (!best || o < best.o) best = { b, k, o };
+        if (o === 0) break search;
+      }
+    }
+    const b = best!.b;
+    map.set(tx.id, { x: b.x / W, y: b.y / H, k: best!.k });
+    placed.push({ s: tx.start, e: tx.end, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 });
+  }
+  placeCache = { key: p.texts, W, H, epoch: fontEpoch, map };
+  return map;
+}
+
+/* Dónde se ve un texto (centro y tamaño, 0..1): para tocarlo en la vista previa. */
+export function placeOf(g: CanvasRenderingContext2D, p: VideoProject, W: number, H: number, id: string) {
+  const tx = p.texts.find(x => x.id === id);
+  const pl = placements(g, p, W, H).get(id);
+  if (!tx || !pl) return { x: tx?.x ?? 0.5, y: tx?.y ?? 0.5, w: 0.1, h: 0.1 };
+  const L = layout(g, tx, W, H, pl.k);
+  return { x: pl.x, y: pl.y, w: L.width / W, h: L.height / H };
+}
+
+/* Contorno limpio (la letra tiene contornos internos que se ven si se traza sin más). */
+const outlineCache = new Map<string, HTMLCanvasElement>();
+function outlined(text: string, font: string, px: number, color: string) {
+  const key = `${text}|${font}|${Math.round(px)}|${color}`;
+  let cv = outlineCache.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  const c = cv.getContext("2d")!;
+  c.font = font;
+  const lw = Math.max(2, px * 0.045), w = Math.ceil(c.measureText(text).width + lw * 4), h = Math.ceil(px * 1.5 + lw * 4);
+  cv.width = w; cv.height = h;
+  c.font = font; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+  c.strokeStyle = color; c.lineWidth = lw * 2; c.strokeText(text, w / 2, h / 2);
+  c.globalCompositeOperation = "destination-out"; c.fillText(text, w / 2, h / 2);
+  if (outlineCache.size > 400) outlineCache.delete(outlineCache.keys().next().value!);
+  outlineCache.set(key, cv);
+  return cv;
+}
+
 function drawText(g: CanvasRenderingContext2D, W: number, H: number, t: number, tx: VPText, p: VideoProject) {
   const dt = t - tx.start, left = tx.end - t;
   if (dt < 0 || left <= 0) return;
   const F = FONTS[tx.font];
-  let px = tx.size * H * F.scale;
+  const place = placements(g, p, W, H).get(tx.id) ?? { x: tx.x, y: tx.y, k: 1 };
+  const L = layout(g, tx, W, H, place.k);
+  const px = L.px;
   g.font = F.css(px);
-  // que nunca se salga: encoger hasta el 92 % del ancho
-  const full = g.measureText(tx.text).width;
-  if (full > W * 0.92) { px *= (W * 0.92) / full; g.font = F.css(px); }
-  let text = tx.text, scale = 1, alpha = 1, dx = 0, dy = 0, blur = 0, shake = 0;
+  let scale = 1, alpha = 1, dx = 0, dy = 0, blur = 0, shake = 0, chars = Infinity;
   const pin = clamp(dt / 0.18);
   switch (tx.in) {
     case "golpe": scale = 1 + 0.35 * (1 - easeOut(pin)) ** 2; alpha = pin; break;
     case "caida": scale = 1.8 - 0.8 * clamp(dt / 0.12); shake = Math.exp(-dt * 7); break;
     case "desliza": dx = -W * 0.05 * (1 - easeOut(pin)); alpha = pin; break;
     case "desenfoque": blur = (1 - easeOut(pin)) * H * 0.02; alpha = pin; break;
-    case "maquina": { const dur = Math.min(1.2, (tx.end - tx.start) * 0.4); text = tx.text.slice(0, Math.max(1, Math.ceil(tx.text.length * clamp(dt / dur)))); break; }
+    case "maquina": { const dur = Math.min(1.2, (tx.end - tx.start) * 0.4); chars = Math.max(1, Math.ceil(tx.text.length * clamp(dt / dur))); break; }
   }
   const pout = clamp(1 - left / 0.25);
   if (pout > 0) switch (tx.out) {
@@ -154,32 +282,97 @@ function drawText(g: CanvasRenderingContext2D, W: number, H: number, t: number, 
   }
   if (tx.pulse) scale *= 1 + 0.035 * pulse(p, t);
   if (alpha <= 0.01) return;
-  // que quepa entero: el centro se aparta del borde lo que haga falta
-  const half = (g.measureText(tx.text).width / 2) * Math.abs(Math.cos((tx.rot * Math.PI) / 180)) + px * 0.1;
-  const mx = W * 0.04, my = H * 0.04;
-  const bx = half * 2 + mx * 2 >= W ? W / 2 : Math.min(W - mx - half, Math.max(mx + half, tx.x * W));
-  const by = Math.min(H - my - px * 0.55, Math.max(my + px * 0.55, tx.y * H));
-  const cx = bx + dx + (shake ? (noise(Math.floor(t * 60), 1) - 0.5) * H * 0.02 * shake : 0);
-  const cy = by + dy;
+  const cx = place.x * W + dx + (shake ? (noise(Math.floor(t * 60), 1) - 0.5) * H * 0.02 * shake : 0);
+  const cy = place.y * H + dy;
+  const nWords = L.lines.reduce((a, l) => a + l.words.length, 0);
+  const kar = tx.karaoke && tx.karaoke !== "no" ? tx.karaoke : null;
+  const ts = kar ? wordStarts(tx, nWords) : [];
+  const wEnd = (i: number) => Math.min(ts[i + 1] ?? tx.end, ts[i] + 1.2);
+  // palabra que suena ahora (para «salta» y «subraya»)
+  let cur = -1;
+  if (kar) for (let i = 0; i < nWords; i++) if (t >= ts[i]) cur = i;
+
   g.save();
   g.globalAlpha = alpha;
   g.translate(cx, cy); g.rotate((tx.rot * Math.PI) / 180); g.scale(scale, scale);
   g.textAlign = "center"; g.textBaseline = "middle";
   if (blur > 0.5) g.filter = `blur(${blur}px)`;
-  const tw = g.measureText(text).width;
-  if (tx.band !== "no") {
-    const bw = g.measureText(tx.text).width;
+  const onBand = tx.band !== "no";
+  const ink = onBand ? (tx.band === "crema" && tx.color === "senal" ? PAL.senal : PAL.noche) : COLOR[tx.color];
+  if (onBand) {
     g.fillStyle = tx.band === "senal" ? PAL.senal : PAL.crema;
-    g.fillRect(-bw / 2 - px * 0.3, -px * 0.62, bw + px * 0.6, px * 1.24);
-    // sobre la franja, el texto en oscuro salvo que se pida naranja sobre crema
-    g.fillStyle = tx.band === "crema" && tx.color === "senal" ? PAL.senal : PAL.noche;
-  } else {
-    // sombra suave para que el crema se lea sobre cualquier fondo (el naranja y el oscuro van sobre fondos claros, sin sombra)
-    if (tx.color === "crema") { g.shadowColor = "rgba(15,11,8,.85)"; g.shadowBlur = px * 0.18; g.shadowOffsetY = px * 0.04; }
-    g.fillStyle = COLOR[tx.color];
+    L.lines.forEach((ln, li) => {
+      const y = (li - (L.lines.length - 1) / 2) * L.lineH;
+      g.fillRect(-ln.width / 2 - px * 0.3, y - px * 0.6, ln.width + px * 0.6, Math.min(L.lineH, px * 1.2) + (li < L.lines.length - 1 ? 1 : 0));
+    });
   }
-  // con la «máquina», que el texto crezca desde la izquierda del renglón final
-  g.fillText(text, tx.in === "maquina" ? -(g.measureText(tx.text).width - tw) / 2 : 0, 0);
+  const shadow = () => { if (!onBand && tx.color === "crema") { g.shadowColor = "rgba(15,11,8,.85)"; g.shadowBlur = px * 0.18; g.shadowOffsetY = px * 0.04; } };
+  const noShadow = () => { g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0; };
+  const paint = (text: string, x: number, y: number, color: string) => {
+    if (F.outline) { const o = outlined(text, F.css(px), px, color); g.drawImage(o, x - o.width / 2, y - o.height / 2); }
+    else { g.fillStyle = color; g.fillText(text, x, y); }
+  };
+  let shown = 0;
+  let ulFrom: { x: number; y: number; w: number } | null = null, ulTo: { x: number; y: number; w: number } | null = null;
+  L.lines.forEach((ln, li) => {
+    const y = (li - (L.lines.length - 1) / 2) * L.lineH;
+    let x = -ln.width / 2;
+    for (const wd of ln.words) {
+      const wx = x + wd.w / 2;
+      x += wd.w + L.space;
+      // la «máquina» escribe letra a letra
+      let text = wd.text;
+      if (chars !== Infinity) { const left = chars - shown; shown += wd.text.length + 1; if (left <= 0) continue; text = wd.text.slice(0, left); }
+      const tx0 = wx - wd.w / 2;
+      const i = wd.gi;
+      if (!kar) { shadow(); paint(text, text === wd.text ? wx : tx0 + g.measureText(text).width / 2, y, ink); continue; }
+      const s0 = ts[i], s1 = wEnd(i);
+      const prog = clamp((t - s0) / Math.max(0.05, s1 - s0));
+      g.save();
+      if (kar === "relleno") {
+        // la palabra está apagada y se va llenando mientras se canta
+        g.globalAlpha = alpha * 0.32; paint(text, wx, y, ink);
+        if (prog > 0) {
+          g.globalAlpha = alpha; shadow();
+          g.beginPath(); g.rect(tx0 - px * 0.1, y - px, (wd.w + px * 0.2) * prog, px * 2); g.clip();
+          paint(text, wx, y, ink);
+        }
+      } else if (kar === "borra") {
+        // ya cantada: sube, se desenfoca y se va
+        const gone = clamp((t - s1) / 0.3);
+        if (gone < 1) {
+          g.globalAlpha = alpha * (1 - gone); shadow();
+          g.translate(wx, y - px * 0.35 * easeOut(gone)); g.scale(1 - 0.15 * gone, 1 - 0.15 * gone);
+          if (gone > 0) g.filter = `blur(${gone * px * 0.06}px)`;
+          paint(text, 0, 0, ink);
+        }
+      } else if (kar === "aparece") {
+        if (t >= s0) {
+          const k = clamp((t - s0) / 0.15);
+          g.globalAlpha = alpha * k; shadow();
+          g.translate(wx, y + px * 0.15 * (1 - k)); const sc = 0.6 + 0.4 * easeOut(k) + 0.12 * Math.sin(k * Math.PI);
+          g.scale(sc, sc); paint(text, 0, 0, ink);
+        }
+      } else if (kar === "salta") {
+        const on = i === cur && t < s1 + 0.15;
+        const k = on ? Math.sin(clamp((t - s0) / 0.22) * Math.PI * 0.5) : 0;
+        g.globalAlpha = alpha * (t < s0 ? 0.55 : on ? 1 : 0.8); shadow();
+        g.translate(wx, y - px * 0.18 * k); g.scale(1 + 0.12 * k, 1 + 0.12 * k);
+        paint(text, 0, 0, on && !onBand && tx.color === "crema" ? PAL.crema : ink);
+      } else if (kar === "subraya") {
+        g.globalAlpha = alpha * (t < s0 ? 0.6 : 1); shadow(); paint(text, wx, y, ink);
+        if (i === cur - 1) ulFrom = { x: tx0, y, w: wd.w };
+        if (i === cur) ulTo = { x: tx0, y, w: wd.w };
+      }
+      g.restore();
+    }
+  });
+  if (kar === "subraya" && ulTo && cur >= 0 && t < wEnd(cur) + 0.2) {
+    const to = ulTo as { x: number; y: number; w: number }, from = (ulFrom as { x: number; y: number; w: number } | null) ?? to;
+    const k = easeOut(clamp((t - ts[cur]) / 0.14));
+    const bx = from.x + (to.x - from.x) * k, bw = from.w + (to.w - from.w) * k, by = (from.y + (to.y - from.y) * k) + px * 0.55;
+    noShadow(); g.fillStyle = onBand ? PAL.noche : PAL.senal; g.fillRect(bx, by, bw, Math.max(3, px * 0.08));
+  }
   g.restore();
 }
 
