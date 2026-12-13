@@ -59,7 +59,8 @@ export default function EditorPage() {
   return <Editor key={song.id} song={song} />;
 }
 
-type Sel = { kind: "clip" | "text" | "icon" | "mark"; id: string } | null;
+type Item = { kind: "clip" | "text" | "icon" | "mark"; id: string };
+type Sel = Item | null;
 type Lane = "clip" | "text" | "icon" | "mark";
 const LANES: { id: Lane; label: string }[] = [
   { id: "clip", label: "FONDOS" }, { id: "text", label: "LETRA" }, { id: "icon", label: "DIBUJOS" }, { id: "mark", label: "MOMENTOS" },
@@ -73,7 +74,10 @@ function Editor({ song }: { song: Song }) {
   const [p, setP] = useState<VideoProject>(() => normalize(song.videoProject ?? newProject(song)));
   const [dirty, setDirty] = useState(false);
   const [status, setStatus] = useState(song.videoProject ? "guardado" : "proyecto nuevo");
-  const [sel, setSel] = useState<Sel>(null);
+  // selección: uno o varios elementos; los paneles de edición salen solo con uno
+  const [sels, setSels] = useState<Item[]>([]);
+  const sel: Sel = sels.length === 1 ? sels[0] : null;
+  const setSel = useCallback((s: Sel) => setSels(s ? [s] : []), []);
   const history = useRef<VideoProject[]>([]);
   const future = useRef<VideoProject[]>([]);
   const lastKey = useRef<string | undefined>(undefined);
@@ -217,20 +221,29 @@ function Editor({ song }: { song: Song }) {
     change(v => ({ ...v, [k]: (v[k] as unknown as T[]).map(x => (x.id === id ? fn(x) : x)) }), key);
   }, [change]);
   const remove = () => {
-    if (!sel) return;
-    const k = sel.kind === "clip" ? "clips" : sel.kind === "text" ? "texts" : sel.kind === "icon" ? "icons" : "marks";
-    change(v => ({ ...v, [k]: (v[k] as { id: string }[]).filter(x => x.id !== sel.id) }));
-    setSel(null);
+    if (!sels.length) return;
+    const ids = new Set(sels.map(x => x.id));
+    change(v => ({ ...v, clips: v.clips.filter(x => !ids.has(x.id)), texts: v.texts.filter(x => !ids.has(x.id)), icons: v.icons.filter(x => !ids.has(x.id)), marks: v.marks.filter(x => !ids.has(x.id)) }));
+    setSels([]);
   };
   const duplicate = () => {
-    if (!sel || !selected) return;
-    const k = sel.kind === "clip" ? "clips" : sel.kind === "text" ? "texts" : sel.kind === "icon" ? "icons" : "marks";
-    const copy = { ...(selected as object), id: uid() } as { id: string; start?: number; end?: number; t?: number };
-    const len = copy.end != null && copy.start != null ? copy.end - copy.start : 0;
-    if (copy.start != null && copy.end != null) { copy.start = copy.end; copy.end = Math.min(p.durationSec, copy.start + len); }
-    else if (copy.t != null) copy.t = copy.t + beatLen(p);
-    change(v => ({ ...v, [k]: [...(v[k] as unknown[]), copy] }));
-    setSel({ kind: sel.kind, id: copy.id });
+    if (!sels.length) return;
+    const ids = new Set(sels.map(x => x.id));
+    const all = [...p.clips, ...p.texts, ...p.icons].filter(x => ids.has(x.id));
+    const ms = p.marks.filter(x => ids.has(x.id));
+    // un solo elemento: la copia va justo detrás; varios: el grupo entero se repite detrás del grupo
+    const t0 = Math.min(...all.map(x => x.start), ...ms.map(m => m.t));
+    const t1 = Math.max(...all.map(x => x.end), ...ms.map(m => m.t + Math.max(m.dur, beatLen(p))));
+    const shift = t1 - t0;
+    const out: Item[] = [];
+    const cp = <T extends { id: string }>(xs: T[], kind: Lane, f: (x: T) => T) => xs.filter(x => ids.has(x.id)).map(x => { const c = { ...f(x), id: uid() }; out.push({ kind, id: c.id }); return c; });
+    const mv = <T extends { start: number; end: number }>(x: T) => ({ ...x, start: Math.min(p.durationSec - 0.1, x.start + shift), end: Math.min(p.durationSec, x.end + shift) });
+    change(v => ({
+      ...v,
+      clips: [...v.clips, ...cp(v.clips, "clip", mv)], texts: [...v.texts, ...cp(v.texts, "text", mv)], icons: [...v.icons, ...cp(v.icons, "icon", mv)],
+      marks: [...v.marks, ...cp(v.marks, "mark", m => ({ ...m, t: Math.min(p.durationSec, m.t + shift) }))],
+    }));
+    setSels(out);
   };
   const add = (kind: Lane) => {
     const t = snap(p, nowRef.current);
@@ -259,8 +272,9 @@ function Editor({ song }: { song: Song }) {
       if (e.code === "Space") { e.preventDefault(); toggle(); }
       else if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
       else if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(); }
-      else if (e.key === "Backspace" || e.key === "Delete") { if (sel) { e.preventDefault(); remove(); } }
-      else if (e.key === "Escape") setSel(null);
+      else if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); setSels([...p.clips.map(x => ({ kind: "clip" as const, id: x.id })), ...p.texts.map(x => ({ kind: "text" as const, id: x.id })), ...p.icons.map(x => ({ kind: "icon" as const, id: x.id })), ...p.marks.map(x => ({ kind: "mark" as const, id: x.id }))]); }
+      else if (e.key === "Backspace" || e.key === "Delete") { if (sels.length) { e.preventDefault(); remove(); } }
+      else if (e.key === "Escape") setSels([]);
       else if (e.key === "ArrowLeft") seek(nowRef.current - (e.shiftKey ? beatLen(p) : beatLen(p) * 4));
       else if (e.key === "ArrowRight") seek(nowRef.current + (e.shiftKey ? beatLen(p) : beatLen(p) * 4));
     };
@@ -345,11 +359,12 @@ function Editor({ song }: { song: Song }) {
               {track.src && <audio ref={audioRef} src={track.src} preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />}
             </div>
           </div>
-          <Timeline p={p} now={now} seek={seek} sel={sel} setSel={setSel} patch={patch} add={add} generate={generate} />
+          <Timeline p={p} now={now} seek={seek} sels={sels} setSels={setSels} change={change} patch={patch} add={add} generate={generate} />
         </section>
 
         <aside className="min-h-0 border-l border-crema/10 overflow-y-auto p-4 flex flex-col gap-5">
-          {!selected && <ProjectPanel p={p} change={change} song={song} generate={generate} />}
+          {sels.length > 1 && <MultiPanel sels={sels} onRemove={remove} onDuplicate={duplicate} onClear={() => setSels([])} />}
+          {!sels.length && <ProjectPanel p={p} change={change} song={song} generate={generate} />}
           {selected && sel?.kind === "text" && <TextPanel it={selected as VPText} set={(fn, k) => patch<VPText>("text", sel.id, fn, k)} />}
           {selected && sel?.kind === "clip" && <ClipPanel it={selected as VPClip} set={(fn, k) => patch<VPClip>("clip", sel.id, fn, k)} />}
           {selected && sel?.kind === "icon" && <IconPanel it={selected as VPIcon} set={(fn, k) => patch<VPIcon>("icon", sel.id, fn, k)} />}
@@ -397,9 +412,11 @@ function rows<T extends { id: string; start: number; end: number }>(xs: T[], lab
   });
 }
 
-function Timeline({ p, now, seek, sel, setSel, patch, add, generate }: {
-  p: VideoProject; now: number; seek: (t: number) => void; sel: Sel; setSel: (s: Sel) => void; patch: Patch; add: (k: Lane) => void; generate: () => void;
+function Timeline({ p, now, seek, sels, setSels, change, patch, add, generate }: {
+  p: VideoProject; now: number; seek: (t: number) => void; sels: Item[]; setSels: (s: Item[]) => void;
+  change: (fn: (v: VideoProject) => VideoProject, key?: string) => void; patch: Patch; add: (k: Lane) => void; generate: () => void;
 }) {
+  const selIds = useMemo(() => new Set(sels.map(x => x.id)), [sels]);
   const [zoom, setZoom] = useState(28);           // px por segundo
   const [snapOn, setSnapOn] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
@@ -419,19 +436,45 @@ function Timeline({ p, now, seek, sel, setSel, patch, add, generate }: {
     if (x < s.scrollLeft || x > s.scrollLeft + s.clientWidth - 80) s.scrollLeft = Math.max(0, x - 120);
   }, [now, zoom]);
 
-  const drag = useRef<{ kind: Lane; id: string; mode: "move" | "end"; x0: number; s0: number; e0: number } | null>(null);
+  const drag = useRef<{ kind: Lane; id: string; mode: "move" | "end"; x0: number; s0: number; e0: number; group?: Item[]; lo: number; hi: number; moved?: boolean } | null>(null);
   const onDown = (e: RPointerEvent, kind: Lane, b: Block, mode: "move" | "end") => {
     e.stopPropagation();
-    setSel({ kind, id: b.id });
+    // mayúsculas o ⌘/ctrl: añadir o quitar de la selección, sin mover
+    if (e.shiftKey || e.metaKey || e.ctrlKey) {
+      setSels(selIds.has(b.id) ? sels.filter(x => x.id !== b.id) : [...sels, { kind, id: b.id }]);
+      return;
+    }
+    const inGroup = mode === "move" && selIds.has(b.id) && sels.length > 1;
+    if (!inGroup) setSels([{ kind, id: b.id }]);
     // si el cursor está fuera del bloque, ir a él para verlo en la vista previa
-    if (now < b.start || now >= b.end) seek(Math.min(b.end - 0.01, b.start + 0.3));
-    drag.current = { kind, id: b.id, mode, x0: e.clientX, s0: b.start, e0: b.end };
+    if (!inGroup && (now < b.start || now >= b.end)) seek(Math.min(b.end - 0.01, b.start + 0.3));
+    // cuánto se puede mover el grupo sin salirse de la canción
+    let lo = -b.start, hi = p.durationSec - b.end;
+    if (inGroup) {
+      for (const x of [...p.clips, ...p.texts, ...p.icons]) if (selIds.has(x.id)) { lo = Math.max(lo, -x.start); hi = Math.min(hi, p.durationSec - x.end); }
+      for (const m of p.marks) if (selIds.has(m.id)) { lo = Math.max(lo, -m.t); hi = Math.min(hi, p.durationSec - m.t); }
+    }
+    drag.current = { kind, id: b.id, mode, x0: e.clientX, s0: b.start, e0: b.end, group: inGroup ? sels : undefined, lo, hi };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onMove = (e: RPointerEvent) => {
+    if (box.current) { moveBox(e); return; }
     const d = drag.current; if (!d) return;
     const dt = (e.clientX - d.x0) / zoom;
+    if (Math.abs(e.clientX - d.x0) > 3) d.moved = true;
     const sn = (t: number) => (snapOn && !e.altKey ? snap(p, t, 2) : Math.round(t * 1000) / 1000);
+    if (d.group) {
+      if (!d.moved) return;
+      // mover todo el grupo lo mismo que el bloque agarrado (que es el que se ajusta al pulso)
+      const k = Math.max(d.lo, Math.min(d.hi, sn(d.s0 + dt) - d.s0)), ids = new Set(d.group.map(x => x.id));
+      const r = (x: number) => Math.round(x * 1000) / 1000;
+      change(() => {
+        const v = base.current!;
+        const mv = <T extends { id: string; start: number; end: number }>(x: T) => (ids.has(x.id) ? { ...x, start: r(x.start + k), end: r(x.end + k) } : x);
+        return { ...v, clips: v.clips.map(mv), texts: v.texts.map(mv), icons: v.icons.map(mv), marks: v.marks.map(m => (ids.has(m.id) ? { ...m, t: r(m.t + k) } : m)) };
+      }, `tl-group-${d.x0}`);
+      return;
+    }
     if (d.kind === "mark") {
       patch<VPMark>("mark", d.id, m => (d.mode === "move" ? { ...m, t: Math.max(0, sn(d.s0 + dt)) } : { ...m, dur: Math.max(0.05, sn(d.e0 + dt) - m.t) }), `tl-${d.id}`);
       return;
@@ -442,7 +485,57 @@ function Timeline({ p, now, seek, sel, setSel, patch, add, generate }: {
       return { ...x, start: s, end: s + len };
     }, `tl-${d.id}`);
   };
-  const onUp = () => { drag.current = null; };
+  // el grupo se mueve siempre desde cómo estaba al empezar a arrastrar
+  const base = useRef<VideoProject | null>(null);
+  useEffect(() => { if (!drag.current?.group) base.current = p; }, [p]);
+
+  /* recuadro para seleccionar varios arrastrando en una zona vacía */
+  const inner = useRef<HTMLDivElement>(null);
+  const box = useRef<{ x0: number; y0: number; add: boolean } | null>(null);
+  const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const tops = useMemo(() => {
+    let y = 24; const o = {} as Record<Lane, number>;
+    for (const l of LANES) { o[l.id] = y; y += laneH(lanes[l.id]); }
+    return o;
+  }, [lanes]);
+  const at = (e: { clientX: number; clientY: number }) => { const r = inner.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const startBox = (e: RPointerEvent) => {
+    const { x, y } = at(e);
+    box.current = { x0: x, y0: y, add: e.shiftKey || e.metaKey || e.ctrlKey };
+    setRect({ x, y, w: 0, h: 0 });
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const moveBox = (e: RPointerEvent) => {
+    const b = box.current!; const { x, y } = at(e);
+    setRect({ x: Math.min(b.x0, x), y: Math.min(b.y0, y), w: Math.abs(x - b.x0), h: Math.abs(y - b.y0) });
+  };
+  const endBox = () => {
+    const b = box.current; box.current = null;
+    const r = rect; setRect(null);
+    if (!b || !r) return;
+    if (r.w < 4 && r.h < 4) { if (!b.add) setSels([]); return; }   // un clic en vacío: quitar la selección
+    const hit: Item[] = [];
+    for (const l of LANES) for (const bl of lanes[l.id]) {
+      const x0 = bl.start * zoom, x1 = Math.max(x0 + 8, bl.end * zoom), y0 = tops[l.id] + 2 + bl.row * ROW, y1 = y0 + ROW - 4;
+      if (x1 > r.x && x0 < r.x + r.w && y1 > r.y && y0 < r.y + r.h) hit.push({ kind: l.id, id: bl.id });
+    }
+    if (!b.add) { setSels(hit); return; }
+    const have = new Set(sels.map(x => x.id));
+    setSels([...sels, ...hit.filter(x => !have.has(x.id))]);
+  };
+  const onUp = () => {
+    if (box.current) { endBox(); return; }
+    const d = drag.current; drag.current = null; base.current = p;
+    // clic sin arrastrar sobre uno del grupo: quedarse solo con ese
+    if (d?.group && !d.moved) { setSels([{ kind: d.kind, id: d.id }]); if (now < d.s0 || now >= d.e0) seek(Math.min(d.e0 - 0.01, d.s0 + 0.3)); }
+  };
+  // clic en el nombre de la pista: seleccionarla entera (con mayúsculas, se suma)
+  const pickLane = (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }, k: Lane) => {
+    const all = lanes[k].map(b => ({ kind: k, id: b.id }));
+    if (!(e.shiftKey || e.metaKey || e.ctrlKey)) { setSels(all); return; }
+    const have = new Set(sels.map(x => x.id));
+    setSels([...sels, ...all.filter(x => !have.has(x.id))]);
+  };
 
   const bars: number[] = [];
   for (let t = p.offsetSec, i = 0; t < p.durationSec; t += bar, i++) bars.push(t);
@@ -461,10 +554,13 @@ function Timeline({ p, now, seek, sel, setSel, patch, add, generate }: {
       </div>
       <div className="flex-1 min-h-0 flex">
         <div className="w-[92px] shrink-0 border-r border-crema/10 pt-6">
-          {LANES.map(l => <div key={l.id} className="font-mono text-[10px] tracking-wider text-crema/55 px-3 flex items-start pt-1.5" style={{ height: laneH(lanes[l.id]) }}>{l.label}</div>)}
+          {LANES.map(l => (
+            <button key={l.id} type="button" onClick={e => pickLane(e, l.id)} title={`Seleccionar todo en ${l.label.toLowerCase()} (con mayúsculas, se suma)`}
+              className="w-full text-left font-mono text-[10px] tracking-wider text-crema/55 hover:text-crema px-3 flex items-start pt-1.5" style={{ height: laneH(lanes[l.id]) }}>{l.label}</button>
+          ))}
         </div>
         <div ref={scroller} className="flex-1 min-w-0 overflow-auto relative" onPointerMove={onMove} onPointerUp={onUp}>
-          <div className="relative" style={{ width: W }}>
+          <div ref={inner} className="relative" style={{ width: W }}>
             {/* regla */}
             <div className="h-6 sticky top-0 z-10 bg-tubo border-b border-crema/10 cursor-pointer" onPointerDown={e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / zoom); }}>
               {bars.map((t, i) => (zoom * bar > 24 || i % 4 === 0) && (
@@ -472,10 +568,10 @@ function Timeline({ p, now, seek, sel, setSel, patch, add, generate }: {
               ))}
             </div>
             {LANES.map(l => (
-              <div key={l.id} className="relative border-b border-crema/5" style={{ height: laneH(lanes[l.id]) }} onPointerDown={() => setSel(null)}>
+              <div key={l.id} className="relative border-b border-crema/5" style={{ height: laneH(lanes[l.id]) }} onPointerDown={startBox}>
                 {bars.map((t, i) => <span key={i} className={cx("absolute top-0 bottom-0 border-l", i % 4 === 0 ? "border-crema/10" : "border-crema/[.04]")} style={{ left: t * zoom }} />)}
                 {lanes[l.id].map(b => {
-                  const on = sel?.id === b.id;
+                  const on = selIds.has(b.id);
                   return (
                     <div key={b.id} onPointerDown={e => onDown(e, l.id, b, "move")}
                       className={cx("absolute rounded-md text-[11px] leading-[22px] px-1.5 truncate cursor-grab select-none",
@@ -491,6 +587,7 @@ function Timeline({ p, now, seek, sel, setSel, patch, add, generate }: {
               </div>
             ))}
             <div className="absolute top-0 bottom-0 w-px bg-crema pointer-events-none z-20" style={{ left: now * zoom }} />
+            {rect && <div className="absolute border border-crema/70 bg-crema/10 pointer-events-none z-30 rounded-sm" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }} />}
           </div>
         </div>
       </div>
@@ -500,6 +597,25 @@ function Timeline({ p, now, seek, sel, setSel, patch, add, generate }: {
 const laneH = (bs: Block[]) => Math.max(1, ...bs.map(b => b.row + 1)) * ROW + 4;
 
 /* ---------- paneles ---------- */
+function MultiPanel({ sels, onRemove, onDuplicate, onClear }: { sels: Item[]; onRemove: () => void; onDuplicate: () => void; onClear: () => void }) {
+  const n = (k: Lane) => sels.filter(x => x.kind === k).length;
+  const parts = ([["clip", "fondo", "fondos"], ["text", "texto", "textos"], ["icon", "dibujo", "dibujos"], ["mark", "momento", "momentos"]] as const)
+    .map(([k, one, many]) => [n(k), one, many] as const).filter(([c]) => c).map(([c, one, many]) => `${c} ${c === 1 ? one : many}`);
+  return (
+    <div className="flex flex-col gap-4">
+      <Group title={`${sels.length} seleccionados`} hint="Arrastra cualquiera de ellos en la línea de tiempo para mover todo el grupo. Mayúsculas + clic suma o quita uno; arrastrar en una zona vacía hace un recuadro; clic en el nombre de una pista la coge entera; ⌘A, todo.">
+        <p className="text-sm">{parts.join(" · ")}</p>
+      </Group>
+      <div className="flex gap-2 pt-2 border-t border-crema/10">
+        <Button size="sm" variant="ghost" onClick={onDuplicate}><Icon name="copiar" size={14} /> duplicar</Button>
+        <Button size="sm" variant="ghost" onClick={onRemove}><Icon name="basura" size={14} /> borrar {sels.length}</Button>
+        <span className="flex-1" />
+        <Button size="sm" variant="ghost" onClick={onClear}>listo</Button>
+      </div>
+    </div>
+  );
+}
+
 function Group({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
   return (
     <div className="flex flex-col gap-2">

@@ -14,40 +14,40 @@ const vid = (name, label) => ({ kind: "media", id: `editor-${name}`, name: label
 const color = c => ({ kind: "color", color: c });
 
 /* ---------- idea de cada tema ---------- */
+// Dibujos: solo los de la propia canción y solo donde la banda tiene dibujos
+// (No me sale olvidarte, Perdido, Ibiza y Que Bonito Madrid). En el resto, ninguno.
 const COVER = { cover: true };
 const CFG = {
   "maxim-esteban-petdido": {
     note: "fondo provisional: cambiarlo por el videoclip",
-    verse: [gen("franjas"), gen("respira")], chorus: [gen("pulso")], pool: ["corazon-roto", "estrella-2", "estrella-1"],
+    verse: [gen("franjas"), gen("respira")], chorus: [gen("pulso")], pool: [],
     key: [{ re: /me vuelves a llamar/i, icon: { id: "llamada", x: .82, y: .52, size: .78, anim: "late" } }],
   },
   "mariposas-song": {
     note: "fondo provisional: cambiarlo por el videoclip",
     chorusRe: /mariposas/i, verse: [gen("respira"), gen("niebla")], chorus: [gen("pulso")],
-    pool: ["mariposa"], poolEvery: 2, chorusIcons: 2, bandWord: /mariposas/i,
+    pool: [], bandWord: /mariposas/i,
   },
   "besta-no-fue-por-no-amar": {
     verse: [vid("persianas", "persianas")], chorus: [vid("persianas", "persianas")], chorusMove: "latido", verseDim: .1,
-    pool: ["estrella-2"], poolEvery: 4,
     end: { src: gen("respira"), bars: 8 },   // al final, la luz llena la habitación
     key: [{ re: /no fue por no amar/i, mark: "flash" }],
   },
   "maxim-esteban-qbm": {
     light: true, verse: [color("#FFFFFF")], chorus: [color("#FFFFFF")], verseMove: "fijo", chorusMove: "fijo", verseDim: 0,
-    phrases: true, textBox: { x0: .2, x1: .8, y0: .1, y1: .3 }, pool: ["avion-papel", "estrella-1"], poolEvery: 3,
+    phrases: true, textBox: { x0: .2, x1: .8, y0: .1, y1: .3 }, pool: [],
     persistent: [{ id: "qbm-madrid", x: .5, y: .66, size: .62, anim: "aparece", chorusAnim: "late" }],
     overlay: { scan: false, grain: false, vignette: false },
   },
   "besta-apaga-el-llum": {
     calm: true, verse: [vid("ventanas", "ventanas de noche")], chorus: [vid("ventanas", "ventanas de noche")], verseMove: "deriva", chorusMove: "acercar", verseDim: .15,
     pool: [], noFlash: true,
-    key: [{ re: /apaga el llum/i, mark: "negro", icon: { id: "ventana-luz", x: .5, y: .5, size: .5, anim: "aparece" } },
-          { re: /amb tu per sempre|hi ets en nosaltres/i, icon: { id: "ventana-luz", x: .5, y: .5, size: .95, anim: "late" } }],
+    key: [{ re: /apaga el llum/i, mark: "negro" }],
   },
   "besta-mi-error-favorito": {
     chorusRe: /error favorito/i,
     verse: [gen("ruido", "crema"), gen("barras")], chorus: [gen("pulso"), gen("ruido")], fonts: ["gruesa", "gruesa", "mano"],
-    pool: ["estrella-1", "estrella-3"], poolEvery: 3,
+    pool: [],
     key: [{ re: /error favorito/i, mark: "temblor", flash: true, text: { text: "ERROR", size: .5, band: "senal", in: "caida", out: "rompe" } }],
   },
   "besta-ibiza": {
@@ -55,16 +55,16 @@ const CFG = {
     chorus: [color("#F6E6CC")], chorusMove: "fijo", chorusLight: true, chorusBox: { x0: .14, x1: .55, y0: .14, y1: .86 },
     chorusPersistent: [{ id: "ibiza-estrella", x: .76, y: .54, size: .82, anim: "late" }],
     pool: ["avion-papel"], poolEvery: 3,
-    key: [{ re: /estoy de suerte/i, flash: true, icon: { id: "estrella-1", x: .9, y: .16, size: .26, anim: "gira" } }],
+    key: [{ re: /estoy de suerte/i, flash: true }],
   },
   "besta-que-nos-vuelva-a-presentar": {
     verse: [vid("vhs", "cinta VHS")], verseMove: "deriva", chorus: [vid("vhs", "cinta VHS")], chorusMove: "latido",
     fonts: ["maquina", "mano", "mano"], chorusStart: [{ kind: "temblor", dur: .8 }, { kind: "flash", dur: .5 }],
-    pool: [], key: [{ re: /vuelva a presentar/i, icon: { id: "hola-me-llamo", x: .5, y: .5, size: .5, anim: "late" } }],
+    pool: [],
   },
   "song": {   // Que le den por culo
     verse: [gen("teles"), gen("ruido")], chorus: [gen("pulso"), gen("teles")], chorusComments: true,
-    persistent: [{ id: "en-directo", x: .2, y: .09, size: .09, anim: "aparece" }], pool: [],
+    pool: [],
     key: [{ re: /que le den por culo/i, flash: true, mark: "temblor", text: { text: "QUE LE DEN POR CULO", size: .3, band: "senal", in: "caida", out: "rompe" } }],
   },
   "extasis-demasiado-normal": COVER, "leiva-como-si-fueras-a-morir-manana": COVER, "dani-fernandez-bailemos": COVER,
