@@ -18,6 +18,8 @@ export const BUILTIN_ICONS: { id: string; name: string; url: string; group: stri
   { id: "avion-papel", name: "avión de papel", url: "/img/editor/avion-papel.png", group: "No me sale olvidarte" },
   { id: "nmso-no-me-sale", name: "«NO ME SALE» a mano", url: "/img/editor/nmso-no-me-sale.png", group: "No me sale olvidarte" },
   { id: "nmso-olvidarte", name: "«OLVIDARTE» a mano", url: "/img/editor/nmso-olvidarte.png", group: "No me sale olvidarte" },
+  { id: "nmso-no-me-sale-crema", name: "«NO ME SALE» a mano, crema", url: "/img/editor/nmso-no-me-sale-crema.png", group: "No me sale olvidarte" },
+  { id: "nmso-olvidarte-crema", name: "«OLVIDARTE» a mano, crema", url: "/img/editor/nmso-olvidarte-crema.png", group: "No me sale olvidarte" },
   { id: "ibiza-estrella", name: "la estrella con maleta", url: "/img/editor/ibiza-estrella.png", group: "Ibiza" },
   { id: "qbm-madrid", name: "corazones en Madrid", url: "/img/editor/qbm-madrid.png", group: "Que Bonito Madrid" },
 ];

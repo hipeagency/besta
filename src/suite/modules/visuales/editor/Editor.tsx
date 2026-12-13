@@ -747,7 +747,7 @@ function ProjectPanel({ p, change, song, generate }: { p: VideoProject; change: 
 function Sprinkle({ p, change, song }: { p: VideoProject; change: (fn: (v: VideoProject) => VideoProject, key?: string) => void; song: Song }) {
   const toast = useToast();
   const [pick, setPick] = useState<string[]>(["corazon-roto", "estrella-1", "estrella-2", "estrella-3"]);
-  const small = BUILTIN_ICONS.filter(b => !["nmso-no-me-sale", "nmso-olvidarte", "qbm-madrid"].includes(b.id));
+  const small = BUILTIN_ICONS.filter(b => !b.id.startsWith("nmso-") && b.id !== "qbm-madrid");
   return (
     <Group title="salpicar dibujos" hint="Pone uno en una esquina o abajo en cada línea de los estribillos, latiendo. Sustituye los dibujos de serie que hubiera; los tuyos no se tocan.">
       <div className="grid grid-cols-4 gap-1.5">
