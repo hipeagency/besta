@@ -76,7 +76,9 @@ const isChorus = s => cfg.chorusRe ? s.l.some(x => cfg.chorusRe.test(x)) : /estr
 const lines = [], spans = [];
 let t = BAR * 2;
 for (const s of song.sections) {
-  const ls = (s.l || []).filter(Boolean), t0 = t, ch = isChorus(s);
+  // intros, solos e instrumentales: notas para la banda, no letra para la pantalla
+  const instr = /intro|solo|instrumental|outro instr/i.test(s.n) || (s.l || []).some(x => /\b(entramos|vuelta|batería|bateria|solo [a-z]+$|sin voz)\b/i.test(x));
+  const ls = instr ? [] : (s.l || []).filter(Boolean), t0 = t, ch = isChorus(s);
   if (!ls.length) { t += BAR * 2; continue; }
   for (const text of ls) {
     const words = text.split(/\s+/), step = Math.min(BEAT, (BAR * 2 * .75) / words.length);
