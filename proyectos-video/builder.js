@@ -45,6 +45,7 @@ const CFG = {
           { re: /amb tu per sempre|hi ets en nosaltres/i, icon: { id: "ventana-luz", x: .5, y: .5, size: .95, anim: "late" } }],
   },
   "besta-mi-error-favorito": {
+    chorusRe: /error favorito/i,
     verse: [gen("ruido", "crema"), gen("barras")], chorus: [gen("pulso"), gen("ruido")], fonts: ["gruesa", "gruesa", "mano"],
     pool: ["estrella-1", "estrella-3"], poolEvery: 3,
     key: [{ re: /error favorito/i, mark: "temblor", flash: true, text: { text: "ERROR", size: .5, band: "senal", in: "caida", out: "rompe" } }],
@@ -78,7 +79,9 @@ let t = BAR * 2;
 for (const s of song.sections) {
   // intros, solos e instrumentales: notas para la banda, no letra para la pantalla
   const instr = /intro|solo|instrumental|outro instr/i.test(s.n) || (s.l || []).some(x => /\b(entramos|vuelta|batería|bateria|solo [a-z]+$|sin voz)\b/i.test(x));
-  const ls = instr ? [] : (s.l || []).filter(Boolean), t0 = t, ch = isChorus(s);
+  // fuera también las líneas que son acordes o notas («INTRO - C Em Am ConG F»)
+  const chordy = x => { const w = x.split(/\s+/); return /^(intro|outro|solo)\b/i.test(x) || w.filter(v => /^([A-G][#b]?(m|maj7?|m7|7|sus\d?|dim|add\d|aug)?(\/?[A-G][#b]?)?|con[A-G]\w*|-|–|x\d|\|)$/.test(v)).length >= w.length * .6; };
+  const ls = instr ? [] : (s.l || []).filter(x => x && !chordy(x)), t0 = t, ch = isChorus(s);
   if (!ls.length) { t += BAR * 2; continue; }
   for (const text of ls) {
     const words = text.split(/\s+/), step = Math.min(BEAT, (BAR * 2 * .75) / words.length);
