@@ -18,10 +18,11 @@ import { useTrack } from "../lyric/track";
 import { media as library, type MediaItem } from "../lyric/local";
 import { MediaPool } from "../lyric/engine/media";
 import { GENERATED } from "../lyric/engine/backgrounds";
-import { BUILTIN_ICONS, beatLen, generateTexts, newClip, newIcon, newMark, newProject, newText, normalize, snap, sourceLines, uid } from "./model";
+import { BUILTIN_ICONS, beatLen, generateIcons, generateTexts, newClip, newIcon, newMark, newProject, newText, normalize, snap, sourceLines, uid } from "./model";
 import { FONTS, renderProject, type Ctx } from "./engine";
 import { image, whenImagesLoad } from "./assets";
 import { exportProject, pickType } from "./export";
+import { MAX_MB, addShared, cloudUrl, fetchAudio, fetchMissing } from "./cloud";
 
 /* ---------- lista de canciones ---------- */
 export function EditorList() {
@@ -146,6 +147,38 @@ function Editor({ song }: { song: Song }) {
   useEffect(() => () => pool.dispose(), [pool]);
   useEffect(() => { whenImagesLoad(() => bump(x => x + 1)); return () => whenImagesLoad(null); }, []);
   const ctx: Ctx = useMemo(() => ({ media: pool, feat: track.feat, image }), [pool, track.feat]);
+
+  /* biblioteca compartida: bajar lo que falte en este ordenador */
+  const [cloudMsg, setCloudMsg] = useState("");
+  useEffect(() => {
+    let alive = true;
+    fetchMissing(p, name => alive && setCloudMsg(`bajando ${name} de la nube…`)).then(ids => {
+      if (!alive) return;
+      ids.forEach(id => pool.retry(id));
+      setCloudMsg(ids.length ? `${ids.length} archivo${ids.length > 1 ? "s" : ""} bajado${ids.length > 1 ? "s" : ""} de la nube` : "");
+      bump(x => x + 1);
+    });
+    return () => { alive = false; };
+  }, [p.clips, p.icons, pool]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (track.loading || track.src || !p.audio) return;
+    let alive = true;
+    setCloudMsg(`bajando la pista ${p.audio.name}…`);
+    fetchAudio(p).then(f => { if (alive && f) void track.load(f).then(() => setCloudMsg("")); else if (alive) setCloudMsg(""); });
+    return () => { alive = false; };
+  }, [track.loading, track.src, p.audio?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* cargar pista: en este ordenador y, si cabe, en la nube de la banda */
+  const loadTrack = async (f: File) => {
+    try { await track.load(f); } catch { toast("No se ha podido leer el audio.", "error"); return; }
+    if (f.size > MAX_MB * 1024 * 1024) { toast(`La pista pesa más de ${MAX_MB} MB: se queda solo en este ordenador. Expórtala en MP3 o M4A para compartirla.`); return; }
+    setCloudMsg("subiendo la pista a la nube…");
+    try {
+      const url = await api.uploadFile("musica", f);
+      if (!url.startsWith("blob:")) change(v => ({ ...v, audio: { name: f.name, url } }));
+      setCloudMsg("");
+    } catch (e) { setCloudMsg(""); toast(`La pista no se ha podido subir (${(e as Error).message}). Se queda en este ordenador.`, "error"); }
+  };
   const live = useRef({ p, ctx }); live.current = { p, ctx };
   useEffect(() => {
     let raf = 0;
@@ -284,12 +317,13 @@ function Editor({ song }: { song: Song }) {
           <p className="font-mono text-[11px] text-senal tracking-wider">EDITOR DE VÍDEO</p>
           <h1 className="text-2xl font-extrabold tracking-[-.02em] leading-tight truncate">{song.title}</h1>
         </div>
+        {cloudMsg && <span className="font-mono text-xs text-senal-suave">{cloudMsg}</span>}
         <span className="font-mono text-xs text-crema/60" aria-live="polite">{dirty ? "cambios…" : status}</span>
         <IconBtn label="Deshacer (⌘Z)" onClick={undo} disabled={!history.current.length}><Icon name="deshacer" size={16} /></IconBtn>
         <label className={cx("inline-flex items-center gap-2 h-10 px-4 rounded-full font-semibold text-sm cursor-pointer", track.src ? "border-[1.5px] border-crema/25" : "bg-crema text-noche")}>
           <Icon name="subir" size={15} />{track.src ? "cambiar pista" : "cargar pista"}
           <input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a" className="sr-only"
-            onChange={e => { const f = e.target.files?.[0]; if (f) track.load(f).catch(() => toast("No se ha podido leer el audio.", "error")); e.target.value = ""; }} />
+            onChange={e => { const f = e.target.files?.[0]; if (f) void loadTrack(f); e.target.value = ""; }} />
         </label>
         <Button variant="primary" onClick={doExport} disabled={!!exporting}><Icon name="descargar" size={15} /> exportar vídeo</Button>
       </header>
@@ -389,6 +423,8 @@ function Timeline({ p, now, seek, sel, setSel, patch, add, generate }: {
   const onDown = (e: RPointerEvent, kind: Lane, b: Block, mode: "move" | "end") => {
     e.stopPropagation();
     setSel({ kind, id: b.id });
+    // si el cursor está fuera del bloque, ir a él para verlo en la vista previa
+    if (now < b.start || now >= b.end) seek(Math.min(b.end - 0.01, b.start + 0.3));
     drag.current = { kind, id: b.id, mode, x0: e.clientX, s0: b.start, e0: b.end };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -541,16 +577,21 @@ function useLibrary() {
   useEffect(refresh, [refresh]);
   return { items, refresh };
 }
-function UploadBtn({ onAdded, accept = "image/*,video/*,.gif" }: { onAdded: (it: MediaItem) => void; accept?: string }) {
+function UploadBtn({ onAdded, accept = "image/*,video/*,.gif" }: { onAdded: (it: MediaItem, url?: string) => void; accept?: string }) {
   const toast = useToast();
+  const [busy, setBusy] = useState("");
   return (
-    <label className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full border-[1.5px] border-dashed border-crema/40 cursor-pointer hover:border-crema text-sm">
-      <Icon name="subir" size={15} />subir a la biblioteca
+    <label className={cx("inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full border-[1.5px] border-dashed border-crema/40 cursor-pointer hover:border-crema text-sm", busy && "opacity-60 pointer-events-none")}>
+      <Icon name="subir" size={15} />{busy || "subir a la biblioteca"}
       <input type="file" multiple accept={accept} className="sr-only" onChange={async e => {
-        for (const f of Array.from(e.target.files ?? [])) {
-          try { onAdded(await library.add(f)); } catch { toast(`No se ha podido guardar ${f.name}.`, "error"); }
-        }
+        const files = Array.from(e.target.files ?? []);
         e.target.value = "";
+        for (const f of files) {
+          setBusy(`subiendo ${f.name}…`);
+          try { const r = await addShared(f); if (r.error) toast(r.error); onAdded(r.item, r.url); }
+          catch { toast(`No se ha podido guardar ${f.name}.`, "error"); }
+        }
+        setBusy("");
       }} />
     </label>
   );
@@ -580,6 +621,9 @@ function ClipPanel({ it, set }: { it: VPClip; set: SetFn<VPClip> }) {
         </div>
         {it.src.kind === "gen" && <Chips value={tint} options={[{ id: "senal", label: "naranja" }, { id: "crema", label: "crema" }]} onChange={t => set(x => (x.src.kind === "gen" ? { ...x, src: { ...x.src, tint: t } } : x))} />}
       </Group>
+      <Group title="muro CRT" hint="Lo que exportas en vídeo desde el muro aparece solo en «fotos, vídeos y GIF», aquí abajo, listo para usar de fondo.">
+        <Link to="/media/muro" className="text-sm underline text-crema/70">abrir el muro CRT</Link>
+      </Group>
       <Group title="color liso">
         <div className="flex gap-2">
           {["#0F0B08", "#F6E6CC", "#DB7E4E", "#FFFFFF"].map(c => (
@@ -587,11 +631,11 @@ function ClipPanel({ it, set }: { it: VPClip; set: SetFn<VPClip> }) {
           ))}
         </div>
       </Group>
-      <Group title="fotos, vídeos y GIF" hint="Se guardan en este ordenador. En otro ordenador hay que volver a subirlos.">
-        <UploadBtn onAdded={m => { refresh(); set(x => ({ ...x, src: { kind: "media", id: m.id, name: m.name, fit: "cover" } })); }} />
+      <Group title="fotos, vídeos y GIF" hint={`Al subirlos se guardan en este ordenador y en la nube de la banda (hasta ${MAX_MB} MB por archivo): en otro ordenador se bajan solos.`}>
+        <UploadBtn onAdded={(m, url) => { refresh(); set(x => ({ ...x, src: { kind: "media", id: m.id, name: m.name, fit: "cover", url } })); }} />
         <div className="grid grid-cols-3 gap-1.5">
           {items.map(m => (
-            <button key={m.id} type="button" onClick={() => set(x => ({ ...x, src: { kind: "media", id: m.id, name: m.name, fit: "cover" } }))}
+            <button key={m.id} type="button" onClick={() => set(x => ({ ...x, src: { kind: "media", id: m.id, name: m.name, fit: "cover", url: cloudUrl(m.id) } }))}
               className={cx("rounded-lg overflow-hidden bg-tubo text-left", it.src.kind === "media" && it.src.id === m.id && "ring-2 ring-senal")}>
               <Thumb item={m} /><span className="block px-1.5 py-1 text-[11px] truncate">{m.name}</span>
             </button>
@@ -630,10 +674,10 @@ function IconPanel({ it, set }: { it: VPIcon; set: SetFn<VPIcon> }) {
         </Group>
       ))}
       <Group title="tus dibujos (PNG con fondo transparente)">
-        <UploadBtn accept="image/*" onAdded={m => { refresh(); set(x => ({ ...x, src: { kind: "media", id: m.id, name: m.name } })); }} />
+        <UploadBtn accept="image/*" onAdded={(m, url) => { refresh(); set(x => ({ ...x, src: { kind: "media", id: m.id, name: m.name, url } })); }} />
         <div className="grid grid-cols-4 gap-1.5">
           {items.filter(m => m.type.startsWith("image/")).map(m => (
-            <button key={m.id} type="button" title={m.name} onClick={() => set(x => ({ ...x, src: { kind: "media", id: m.id, name: m.name } }))}
+            <button key={m.id} type="button" title={m.name} onClick={() => set(x => ({ ...x, src: { kind: "media", id: m.id, name: m.name, url: cloudUrl(m.id) } }))}
               className={cx("rounded-lg overflow-hidden bg-crema/90", it.src.kind === "media" && it.src.id === m.id && "ring-2 ring-senal")}><Thumb item={m} /></button>
           ))}
         </div>
@@ -674,6 +718,7 @@ function ProjectPanel({ p, change, song, generate }: { p: VideoProject; change: 
         <Button variant="primary" onClick={generate}>generar letra dinámica</Button>
         <Link to={`/media/letra/${song.id}`} className="text-sm underline text-crema/70">sincronizar la letra con la pista</Link>
       </Group>
+      <Sprinkle p={p} change={change} song={song} />
       <Group title="tempo" hint="Marca los compases de la línea de tiempo y hace latir lo que tenga «late con el pulso».">
         <Slider label="BPM" value={p.bpm} min={60} max={200} step={1} onChange={v => change(x => ({ ...x, bpm: v }), "bpm")} fmt={v => `${v}`} />
         <Slider label="primer pulso" value={p.offsetSec} min={0} max={4} step={0.01} onChange={v => change(x => ({ ...x, offsetSec: v }), "off")} fmt={v => `${v.toFixed(2)} s`} />
@@ -694,5 +739,33 @@ function ProjectPanel({ p, change, song, generate }: { p: VideoProject; change: 
         <Chips value={String(p.fps)} options={["25", "30", "50", "60"].map(x => ({ id: x, label: `${x} fps` }))} onChange={x => change(v => ({ ...v, fps: Number(x) }))} />
       </Group>
     </>
+  );
+}
+
+/* Salpicar dibujos de serie por los estribillos. */
+function Sprinkle({ p, change, song }: { p: VideoProject; change: (fn: (v: VideoProject) => VideoProject, key?: string) => void; song: Song }) {
+  const toast = useToast();
+  const [pick, setPick] = useState<string[]>(["corazon-roto", "estrella-1", "estrella-2", "estrella-3"]);
+  const small = BUILTIN_ICONS.filter(b => !["nmso-no-me-sale", "nmso-olvidarte", "qbm-madrid"].includes(b.id));
+  return (
+    <Group title="salpicar dibujos" hint="Pone uno en una esquina o abajo en cada línea de los estribillos, latiendo. Sustituye los dibujos de serie que hubiera; los tuyos no se tocan.">
+      <div className="grid grid-cols-4 gap-1.5">
+        {small.map(b => {
+          const on = pick.includes(b.id);
+          return (
+            <button key={b.id} type="button" title={b.name} aria-pressed={on} onClick={() => setPick(xs => (on ? xs.filter(x => x !== b.id) : [...xs, b.id]))}
+              className={cx("aspect-square rounded-lg bg-crema/90 p-1.5 grid place-items-center", on ? "ring-2 ring-senal" : "opacity-50")}>
+              <img src={b.url} alt={b.name} className="max-w-full max-h-full object-contain" />
+            </button>
+          );
+        })}
+      </div>
+      <Button variant="ghost" disabled={!pick.length} onClick={() => {
+        const icons = generateIcons(song, p, pick, Math.floor(Math.random() * 1e9));
+        if (!icons.length) { toast("No hay letra para saber dónde van los estribillos.", "error"); return; }
+        change(v => ({ ...v, icons: [...v.icons.filter(i => i.src.kind !== "builtin"), ...icons] }));
+        toast(`${icons.length} dibujos colocados.`);
+      }}>salpicar</Button>
+    </Group>
   );
 }

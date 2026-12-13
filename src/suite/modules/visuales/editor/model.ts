@@ -168,3 +168,25 @@ export const newClip = (t: number, p: VideoProject): VPClip => ({
   id: uid(), start: r3(t), end: r3(Math.min(p.durationSec, t + beatLen(p) * 16)), src: { kind: "gen", id: "pulso", tint: "senal" }, move: "fijo", dim: 0,
 });
 export const newMark = (t: number): VPMark => ({ id: uid(), t: r3(t), dur: 0.5, kind: "negro" });
+
+/* Salpicar dibujos: uno en una esquina o abajo en cada línea de los
+   estribillos (y uno de cada cuatro en el resto), sin cruzar la pantalla. */
+const SPOTS = [[0.12, 0.18], [0.88, 0.18], [0.12, 0.82], [0.88, 0.82], [0.5, 0.86], [0.9, 0.5], [0.1, 0.5]];
+export function generateIcons(song: Song, p: VideoProject, ids: string[], seed = p.seed): VPIcon[] {
+  if (!ids.length) return [];
+  const { lines } = sourceLines(song, p);
+  const out: VPIcon[] = [];
+  lines.forEach((ln, i) => {
+    const r = rng(hash(seed, i, 77));
+    if (!isChorus(ln.section) && i % 4) return;
+    const [x, y] = SPOTS[Math.floor(r() * SPOTS.length)];
+    const t = ln.times[Math.min(ln.times.length - 1, 1)] ?? ln.times[0];
+    out.push({
+      id: uid(), start: r3(t), end: r3(Math.min(ln.end, t + beatLen(p) * 6)),
+      src: { kind: "builtin", id: ids[Math.floor(r() * ids.length)] },
+      x, y, size: r3(0.18 + r() * 0.12), rot: Math.round((r() - 0.5) * 24),
+      anim: r() < 0.6 ? "late" : "aparece",
+    });
+  });
+  return out;
+}

@@ -38,6 +38,8 @@ export const media = {
     await run("media", "readwrite", s => s.put(item));
     return item;
   },
+  /* Guardar con un id dado: lo que baja de la nube conserva el id del proyecto. */
+  put: (item: MediaItem) => run("media", "readwrite", s => s.put(item)),
   remove: (id: string) => run("media", "readwrite", s => s.delete(id)),
 };
 

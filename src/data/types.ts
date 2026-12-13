@@ -208,7 +208,7 @@ export interface Song {
 export type VPMove = "fijo" | "acercar" | "alejar" | "deriva" | "latido";
 export type VPSource =
   | { kind: "gen"; id: string; tint: "senal" | "crema" }               // fondo generado (los del videolyrics)
-  | { kind: "media"; id: string; name: string; fit: "cover" | "contain" } // foto, vídeo o GIF de la biblioteca
+  | { kind: "media"; id: string; name: string; fit: "cover" | "contain"; url?: string } // foto, vídeo o GIF de la biblioteca (url: copia en la nube de la banda)
   | { kind: "color"; color: string };
 export interface VPClip { id: ID; start: number; end: number; src: VPSource; move: VPMove; dim: number }   // dim: 0..1 oscurecer
 export type VPFont = "mano" | "gruesa" | "fina" | "maquina";
@@ -225,7 +225,7 @@ export interface VPText {
 export type VPIconAnim = "aparece" | "late" | "rompe" | "gira";
 export interface VPIcon {
   id: ID; start: number; end: number;
-  src: { kind: "builtin"; id: string } | { kind: "media"; id: string; name: string };
+  src: { kind: "builtin"; id: string } | { kind: "media"; id: string; name: string; url?: string };
   x: number; y: number; size: number; rot: number;   // size: alto, fracción del alto del vídeo
   anim: VPIconAnim;
 }
@@ -242,6 +242,7 @@ export interface VideoProject {
   marks: VPMark[];                   // momentos
   overlay: { scan: boolean; grain: boolean; vignette: boolean };
   seed: number;
+  audio?: { name: string; url: string };   // la pista, compartida con la banda
   updatedAt: ISODateTime;
 }
 

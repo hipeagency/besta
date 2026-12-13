@@ -8,6 +8,7 @@
    vídeo, pero sale exacto. Para ir rápido y sin pérdida está el PNG. */
 import { GIFEncoder, applyPalette, quantize } from "gifenc";
 import { fmt, isVid, newCv, sRate, vIn, vLen, vRate, type Studio } from "./engine";
+import { media as editorLibrary } from "../lyric/local";
 
 type Say = (msg: string, tone?: "error") => void;
 
@@ -103,7 +104,10 @@ export async function exportVideo(st: Studio, say: Say) {
     rec.stop(); await done;
     st.setBusy("comprobando el archivo", "", 1);
     const blob = new Blob(parts, { type });
-    save(blob, `besta-muro-${stamp()}.${f.ext}`);
+    const name = `besta-muro-${stamp()}.${f.ext}`;
+    save(blob, name);
+    // y a la biblioteca de media de este ordenador: sale como fondo en el editor de vídeo
+    void editorLibrary.add(new File([blob], name, { type: blob.type })).catch(() => {});
     const dur = (await measure(blob)) || real;
     if (Math.abs(dur - secs) > Math.max(0.6, secs * 0.15))
       say(`Ojo: el archivo ha salido de ${fmt(dur)} s en vez de ${secs} s. ` +

@@ -64,6 +64,8 @@ export class MediaPool implements MediaSource {
   }
 
   missing(id: string) { return this.items.get(id) === "missing"; }
+  /* Volver a intentarlo (p. ej. después de bajarlo de la nube). */
+  retry(id: string) { if (this.items.get(id) === "missing") this.items.delete(id); }
 
   frame(id: string, t: number) {
     const it = this.items.get(id);
