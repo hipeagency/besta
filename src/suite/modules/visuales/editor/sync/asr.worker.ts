@@ -3,9 +3,15 @@
    congele. El modelo se baja una vez (unos 100 MB) y el navegador lo
    guarda para las siguientes. Recibe audio a 16 kHz mono y devuelve las
    palabras con su tiempo. */
-import { env, pipeline } from "@huggingface/transformers";
-
-env.allowLocalModels = false;
+/* La librería se carga de un CDN público (no va dentro de la web: pesa
+   mucho y solo se usa aquí). Versión fija para que no cambie sola. */
+const LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let lib: any = null;
+async function transformers() {
+  if (!lib) { lib = await import(/* @vite-ignore */ LIB); lib.env.allowLocalModels = false; }
+  return lib;
+}
 
 type Msg = { audio: Float32Array; language?: string; model: string };
 type Out =
@@ -21,6 +27,7 @@ const files = new Map<string, { loaded: number; total: number }>();
 
 async function load(model: string) {
   if (asr && loaded === model) return asr;
+  const { pipeline } = await transformers();
   const onProgress = (p: { status: string; file?: string; loaded?: number; total?: number }) => {
     if (p.status === "progress" && p.file) {
       files.set(p.file, { loaded: p.loaded ?? 0, total: p.total ?? 0 });
