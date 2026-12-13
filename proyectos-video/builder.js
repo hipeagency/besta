@@ -33,8 +33,8 @@ const CFG = {
     key: [{ re: /no fue por no amar/i, mark: "flash" }],
   },
   "maxim-esteban-qbm": {
-    light: true, verse: [color("#F6E6CC")], chorus: [color("#F6E6CC")], verseMove: "fijo", chorusMove: "fijo",
-    textBox: { x0: .18, x1: .82, y0: .1, y1: .36 }, pool: ["avion-papel", "estrella-1"], poolEvery: 3,
+    light: true, verse: [color("#FFFFFF")], chorus: [color("#FFFFFF")], verseMove: "fijo", chorusMove: "fijo",
+    phrases: true, textBox: { x0: .2, x1: .8, y0: .1, y1: .3 }, pool: ["avion-papel", "estrella-1"], poolEvery: 3,
     persistent: [{ id: "qbm-madrid", x: .5, y: .66, size: .62, anim: "aparece", chorusAnim: "late" }],
     overlay: { scan: false, grain: true, vignette: false },
   },
@@ -142,16 +142,23 @@ if (!cfg.cover) lines.forEach((ln, li) => {
   if (key?.mark) marks.push({ id: id(), t: r3(ln.times[0]), dur: key.mark === "negro" ? r3(ln.end - ln.times[0]) : .6, kind: key.mark });
   if (key?.flash) marks.push({ id: id(), t: r3(ln.times[0]), dur: .45, kind: "flash" });
   if (key?.text) return;   // la frase clave va sola
-  const cs = chunks(ln.words, ln.times), m = cs.length;
+  let cs = chunks(ln.words, ln.times);
+  if (cfg.phrases) {   // frase entera en uno o dos renglones: nada se pisa
+    const half = Math.ceil(ln.words.length / 2), two = ln.words.length > 4;
+    cs = two ? [{ text: ln.words.slice(0, half).join(" "), t: ln.times[0] }, { text: ln.words.slice(half).join(" "), t: ln.times[half] }] : [{ text: ln.words.join(" "), t: ln.times[0] }];
+    cs = cs.map(c => ({ ...c, text: c.text.replace(/[,;.]$/, "") }));
+  }
+  const m = cs.length;
   let hero = 0; cs.forEach((c, i) => { if (c.text.length >= cs[hero].text.length) hero = i; });
   const side = rnd() < .5 ? -1 : 1, cx = (box.x0 + box.x1) / 2, hw = (box.x1 - box.x0) / 2;
   cs.forEach((c, i) => {
     const isHero = i === hero, ch = ln.chorus;
     const y = m === 1 ? (box.y0 + box.y1) / 2 : box.y0 + ((box.y1 - box.y0) * i) / Math.max(1, m - 1);
-    const x = cx + side * (i % 2 ? -1 : 1) * (.2 + rnd() * .5) * hw * (isHero ? .4 : 1);
+    const x = cfg.phrases ? cx + (m > 1 ? (i ? 1 : -1) * hw * .25 : 0) : cx + side * (i % 2 ? -1 : 1) * (.2 + rnd() * .5) * hw * (isHero ? .4 : 1);
     const calm = cfg.calm;
     let size = ch ? (isHero ? (li % 3 === 0 ? .22 : .27) : .18) : isHero ? .23 : .14 + rnd() * .04;
     if (cfg.textBox && !ln.chorus) size *= .8;
+    if (cfg.phrases) size = ch ? .11 : .095;
     const caps = !calm && (ch || (isHero && rnd() < .6));
     const fonts = cfg.fonts || ["mano", "mano", "gruesa"];
     const font = calm ? (isHero ? "mano" : pick(["mano", "fina"])) : ch && cfg.chorusComments ? "gruesa" : isHero ? pick(fonts) : pick(["mano", "mano", "fina", fonts[0]]);
@@ -161,7 +168,7 @@ if (!cfg.cover) lines.forEach((ln, li) => {
     texts.push({
       id: id(), start: r3(c.t), end: r3(Math.max(c.t + .6, ln.end)), text,
       font, size: r3(size), x: r3(Math.min(box.x1, Math.max(box.x0, x))), y: r3(Math.min(box.y1, Math.max(box.y0, y + (rnd() - .5) * .05))),
-      rot: calm ? 0 : Math.round((rnd() - .5) * (isHero ? 10 : 6)),
+      rot: calm || cfg.phrases ? Math.round((rnd() - .5) * 4) : Math.round((rnd() - .5) * (isHero ? 10 : 6)),
       color: band !== "no" ? "noche" : light ? "senal" : "crema", band,
       in: calm ? pick(["desenfoque", "desliza"]) : comment ? "desliza" : ch && isHero ? "caida" : pick(["golpe", "desliza", "golpe", "desenfoque", "maquina"]),
       out: calm ? "fundido" : ch && isHero && !comment ? "rompe" : pick(["fundido", "fundido", "sube"]),
